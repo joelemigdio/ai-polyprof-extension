@@ -53,10 +53,10 @@ export function ResultsScreen({ course, professors, preferences, onSelectProfess
         )}
       </div>
 
-      {recommended && explanation ? (
-        <section className="ai-panel" aria-label="AI recommendation">
+      {ranked.length > 1 && recommended && explanation ? (
+        <section className="ai-panel" aria-label="Recommendation based on saved preferences">
           <h2 className="ai-panel-title">
-            AI Recommendation
+            Recommended fit
             <CloverIcon size={16} />
           </h2>
           <p className="ai-panel-sub">Best fit based on your criteria</p>
@@ -83,13 +83,7 @@ export function ResultsScreen({ course, professors, preferences, onSelectProfess
             <button className="button-primary" type="button" onClick={() => onSelectProfessor(recommended)}>
               View Profile
             </button>
-            <button
-              className="button-ghost"
-              type="button"
-              onClick={onCompare}
-              disabled={ranked.length < 2}
-              title={ranked.length < 2 ? "Only one professor teaches this class" : undefined}
-            >
+            <button className="button-ghost" type="button" onClick={onCompare}>
               Compare
             </button>
           </div>

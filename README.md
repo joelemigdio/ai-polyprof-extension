@@ -1,17 +1,17 @@
 # PolyProf Chrome Extension
 
-A Manifest V3 companion extension for Cal Poly students comparing professors during registration. It works on two surfaces: an in-page hover card on the Student Center portal, and a popup built from the Figma handoff.
+A Manifest V3 companion extension for Cal Poly students comparing professors during registration. It works on two surfaces: an in-page card on the Student Center portal and a small popup for saved classes, sections, and preferences.
 
-The hover card reads **real PolyRatings data** from the public read-only API at `api-prod.polyratings.org`. The popup still renders invented demonstration data and has not been migrated. The extension reads no schedule records, writes nothing back, and contains no API keys.
+Both surfaces use **real PolyRatings data** from the public read-only API at `api-prod.polyratings.org`. PolyProf reads the visible course and instructor information needed to add its card, writes nothing back to Student Center, and contains no API keys.
 
 ## Current functionality
 
 ### On the Student Center portal
 
-- Hovering a **class row** shows every professor teaching that section, ranked by fit against your saved preferences, each with both ratings and a fit line.
+- Focusing or hovering a **class row** shows every professor teaching that section, ranked by fit against your saved preferences, each with both ratings and a fit line.
 - A **personalized summary** beneath the professor list compares them and explains the best fit.
 - Clicking a professor opens a **review summary** — recurring themes, strengths, and concerns counted from their own reviews — alongside their tags and top reviews, with a back action.
-- **Save this class** keeps a class on your favorites list, tagged with whichever professor currently ranks first.
+- **Save this class** keeps a course or the exact class section, including its instructor, on your favorites list.
 - The course card names a **recommended professor** with the cohort and sample size behind the number, and **Compare Professors** shows every visible instructor's real PolyRatings scores side by side.
 - Changing a preference in the popup re-renders any open card immediately, with no page reload.
 - Instructors with no rating match are listed as "no ratings available yet" rather than hidden.
@@ -19,12 +19,10 @@ The hover card reads **real PolyRatings data** from the public read-only API at 
 
 ### In the popup
 
-- **Search** — class search filtered by your saved departments, with recent searches and suggested-class cards showing a preference-driven match percentage. Each card has a star to save the class.
-- **Professor results** — every professor teaching the selected class, ranked, with a pinned recommendation panel naming the cohort, its rating, the sample size, a confidence badge, and the preferences applied.
-- **Compare** — side-by-side bars for overall, presents clearly, and recognizes struggles, with the leader marked per metric.
-- **Professor detail** — a review summary (themes, strengths, concerns) above the top reviews, tagged by the reviewer's class year.
-- **Favorites** — every saved class in one list with its captured ratings and a one-tap remove, reachable from the star in the header.
-- **Preferences** — department, optional class standing, class time, and learning-style multi-selects, a **priority ranking** for the selected styles, one-tap quick-preference chips, and a **Clear all my data** control. Persisted to `chrome.storage.local`.
+- **Dashboard** — a compact Student Center companion with a preview of saved courses and sections. It does not duplicate the university catalog with a second, incomplete search experience.
+- **Favorites** — every saved course or exact section, its captured instructor and ratings, and a one-tap remove, reachable from the star in the header.
+- **Saved-course details** — opening a saved course shows professors, a comparison, and review summaries based on live PolyRatings data.
+- **Preferences** — optional class standing and evidence-backed teaching-characteristic choices, a **priority ranking** for selected styles, quick-preference chips, and a **Clear all my data** control. Preferences persist in `chrome.storage.local`.
 
 ### Throughout
 
@@ -59,15 +57,14 @@ Two honest limits:
 - **Same-year only.** PolyRatings stores `gradeLevel` per review but never the reviewer's major, so a same-major cohort cannot be built from this data at all.
 - **A professor loaded from the index alone has no review text**, so its overall rating over `numEvals` is reported as the all-reviewers aggregate rather than being mistaken for an unrated professor.
 
-## Not yet implemented
+## Deliberate limits
 
-- **No AI model is called.** The `AiSummaryService` interface in `src/services/ai-summary-service.ts` has no implementation. The review summary is phrase counting and the fit lines come from a trait vocabulary; the UI says so on both surfaces. A real LLM summary needs a server-side endpoint, since a browser extension must never carry a provider key.
-- **The popup still shows demo data.** Only the in-page hover card reads PolyRatings. Migrating the popup needs a UX decision: its search screen browses courses, and real data has ~3,600 of them rather than four.
+- **No AI model is called.** Review summaries are deterministic phrase counts and fit lines use a disclosed tag vocabulary. This keeps the explanation inspectable and avoids putting a model-provider key in a browser extension.
+- **The popup is not a course catalog.** Use Student Center to discover sections and save the options you care about. This avoids duplicating enrollment search with incomplete or stale information.
 - **Peer cohorts are same-year only.** PolyRatings records each reviewer's `gradeLevel` but never their major, so the spec's same-*major* cohort is not buildable from this source. Recommendations say which group they used rather than implying a major match.
-- **Five of eight learning-style traits cannot match real data.** PolyRatings tags are logistics ("Uploads Slides", "Recorded Lectures"), not pedagogy. `project-heavy`, `code-evaluation`, `labs`, `clear-grading`, and `light-midterms` have no equivalent, so preference matching fires on only three traits until the vocabulary is migrated.
-- **Class time preferences** are stored but unused in matching.
-- **Favorites are local only.** They live in `chrome.storage.local`, are not synced, and are keyed by course plus professor.
-- **Live portal compatibility is unverified** — the adapter is built against documented PeopleSoft structures and a local fixture. See [Student Center adapter assumptions](docs/STUDENT_CENTER_ADAPTER_ASSUMPTIONS.md).
+- **Preference matching is tag-backed, not mind-reading.** It currently supports slides/handouts, recorded lectures, response time, availability outside class, deadline policy, extra credit, and course structure. It does not claim to determine workload, grading fairness, labs, or exam style from missing data.
+- **Favorites are local only.** They live in `chrome.storage.local`, are not synced, and can represent a course or exact class section.
+- **Student Center markup can change.** See [Student Center adapter assumptions](docs/STUDENT_CENTER_ADAPTER_ASSUMPTIONS.md), and test against the supported registration pages before each release.
 
 ## Architecture
 
@@ -85,7 +82,7 @@ public/
 └── manifest.json # Manifest V3 configuration
 ```
 
-The `ProfessorDataService` interface is the seam between the UI and a data source. `polyratingsDataService` implements it against the live API and backs both the popup and in-page hover cards. `mockProfessorDataService` remains available for isolated development fixtures.
+The `ProfessorDataService` interface is the seam between the UI and the data source. `polyratingsDataService` implements it against the live API and backs both the popup and in-page cards.
 
 ### How real data is fetched
 
@@ -104,13 +101,13 @@ The script asserts a set of hand-verified pairs on every run and fails loudly if
 
 ## Tests
 
-204 tests across 12 files, run with `npm test` (which type-checks first). `npm run test:coverage` reports **82% line coverage across all of `src/`**.
+211 tests across 12 files, run with `npm test` (which type-checks first). Run `npm run test:coverage` when preparing a release to refresh the coverage report.
 
 Coverage is deliberately uneven, and the shape is the point:
 
 - **Decision logic is near-fully covered**, because it is what the product's claims rest on: `review-synthesis` 98%, `recommendation-explanation` 100%, `peer-cohort` 100%, `polyratings-api` 100%, `preference-matching` 94%, `course-professor-comparison` 90%.
 - **The content script is covered at 92%**, including the 951-line Student Center adapter at 97%. That adapter is the most brittle code in the project, since it reads markup the project does not control.
-- **React screens are covered by render assertions, not interaction tests.** `ComparisonScreen` and `DetailScreen` are at 100%, `ResultsScreen` 86%; `App`, `SearchScreen`, and `PreferencesScreen` are uncovered, so screen wiring and event handlers are verified by hand in a browser rather than by the suite.
+- **React screens are covered by render assertions, not interaction tests.** Screen wiring and event handlers still need a short manual browser check before release.
 - **I/O boundaries are intentionally uncovered**: the MV3 service worker, `content-script.ts` bootstrap, and `polyratings-data-service` are thin adapters over `chrome.*` and `fetch`. The pure logic they call is tested directly instead.
 
 ## Prerequisites
@@ -134,17 +131,17 @@ npm run build
 3. Enable **Developer mode** (top-right).
 4. Select **Load unpacked**.
 5. Select this project's `dist` directory.
-6. Pin **PolyProf** from Chrome's Extensions menu, then click its icon. You should land on the Search screen.
+6. Pin **PolyProf** from Chrome's Extensions menu, then click its icon. You should land on the Student Center companion dashboard.
 7. After a code change, run `npm run build` again and click the extension's reload icon on `chrome://extensions`.
 
 ## Data and security rules
 
 - Do not add API keys, secrets, or private student data to the extension bundle.
-- PolyRatings and its data repository are **AGPL-3.0**. `robots.txt` permits crawling outside `/login` and `/admin`, and no policy on third-party API use is stated anywhere in the repo, site, or FAQ — permission is neither granted nor denied. Ask before distributing to students: GitHub issues, `dev@polyratings.dev`, or their Discord.
-- Keep student preferences in `chrome.storage.local`.
-- The AI summary interface is deliberately server-side only; a browser extension must never carry an AI provider secret.
+- PolyRatings and its data repository are **AGPL-3.0**. That source-code license is not written authorization to use its service or data in a public extension. Ask PolyRatings for permission before public distribution; the request can be a short email or GitHub issue and the written reply should be saved with release records.
+- Keep student preferences and favorites in `chrome.storage.local`.
+- See the [privacy-policy draft](docs/PRIVACY_POLICY.md) before submitting to the Chrome Web Store; host a finalized version at a public URL and replace its support-contact placeholder.
 - **The hover card now shows real reviews written about real professors.** Ratings are no longer invented there, so the earlier fabrication risk is gone, but real review text can be blunt or personal. Name matching still requires an unambiguous match: two different people share a full name in the data (Chris Clark in CSC and CRP), and such a tie deliberately resolves to no match rather than guessing.
-- **The popup still shows invented ratings for real faculty names with no on-card disclaimer.** That surface has not been migrated; do not screenshot it for an audience that may read the ratings as real.
+- **Review data is third-party content.** Credit PolyRatings, do not imply an affiliation, and route user questions about a review to the source rather than presenting PolyProf as the reviewer.
 
 ## Release notes
 

@@ -1,12 +1,8 @@
 import {
   classStandingOptions,
-  classTimeOptions,
   createDefaultPreferences,
-  departmentOptions,
   traitDefinitions,
   type ClassStanding,
-  type ClassTime,
-  type DepartmentCode,
   type StudentPreferences,
   type TraitKey,
 } from "../models/preferences";
@@ -39,20 +35,21 @@ export function normalizePreferences(value: unknown): StudentPreferences {
   if (!value || typeof value !== "object") return defaults;
 
   const stored = value as Partial<StudentPreferences>;
-  const departments = keepKnown<DepartmentCode>(stored.departments, departmentOptions);
-  const classTimes = keepKnown<ClassTime>(stored.classTimes, classTimeOptions.map((option) => option.value));
-  const learningStyles = keepKnown<TraitKey>(stored.learningStyles, traitDefinitions.map((trait) => trait.key));
+  const keptStyles = keepKnown<TraitKey>(stored.learningStyles, traitDefinitions.map((trait) => trait.key));
+  // Preserve an intentional empty selection, but give a former install whose
+  // entire preference list was retired a useful evidence-backed starting point.
+  const learningStyles = Array.isArray(stored.learningStyles) && stored.learningStyles.length > 0 && keptStyles?.length === 0
+    ? defaults.learningStyles
+    : keptStyles ?? defaults.learningStyles;
   const classStanding = classStandingOptions.includes(stored.classStanding as ClassStanding)
     ? (stored.classStanding as ClassStanding)
     : null;
 
   return {
-    version: 2,
-    departments: departments ?? defaults.departments,
+    version: 3,
     // Absent stays absent: an unset academic year is a valid, private choice,
     // so it must never fall back to a default value.
     classStanding,
-    classTimes: classTimes ?? defaults.classTimes,
-    learningStyles: learningStyles ?? defaults.learningStyles,
+    learningStyles,
   };
 }

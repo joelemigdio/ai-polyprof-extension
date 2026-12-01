@@ -1,6 +1,3 @@
-export type DepartmentCode = "CSC" | "CPE" | "EE" | "STAT" | "MATH";
-export type ClassTime = "morning" | "afternoon" | "evening";
-
 /**
  * PolyRatings' own `gradeLevel` vocabulary, used verbatim so reviews can be
  * bucketed by a string compare with no mapping layer to drift.
@@ -22,14 +19,14 @@ export const classStandingOptions: ReadonlyArray<ClassStanding> = [
  * matcher can intersect a student's selections with a professor's traits.
  */
 export type TraitKey =
-  | "project-heavy"
-  | "code-evaluation"
-  | "labs"
-  | "clear-grading"
   | "structured"
   | "visual-slides"
   | "responsive"
-  | "light-midterms";
+  | "recorded-lectures"
+  | "available-outside-class"
+  | "flexible-deadlines"
+  | "flexible-attendance"
+  | "extra-credit";
 
 export interface TraitDefinition {
   key: TraitKey;
@@ -42,44 +39,24 @@ export interface TraitDefinition {
 }
 
 export const traitDefinitions: ReadonlyArray<TraitDefinition> = [
-  { key: "project-heavy", label: "Project-heavy", fitPhrase: "project-focused", weakPhrase: "less project work" },
-  { key: "code-evaluation", label: "Code evaluation", fitPhrase: "high coding weight", weakPhrase: "less coding weight" },
-  { key: "labs", label: "Labs", fitPhrase: "interactive lab style", weakPhrase: "fewer interactive labs" },
-  { key: "clear-grading", label: "Clear grading", fitPhrase: "clear grading criteria", weakPhrase: "less predictable grading" },
-  { key: "structured", label: "Structured", fitPhrase: "structured requirements", weakPhrase: "looser structure" },
-  { key: "visual-slides", label: "Detailed visual slides", fitPhrase: "detailed visual slides", weakPhrase: "sparser slides" },
-  { key: "responsive", label: "Responsive to questions", fitPhrase: "responsive to Qs", weakPhrase: "slower to answer questions" },
-  { key: "light-midterms", label: "Light midterm weight", fitPhrase: "lighter midterm weight", weakPhrase: "higher midterm weight" },
-];
-
-export const departmentOptions: ReadonlyArray<DepartmentCode> = ["CSC", "CPE", "EE", "STAT", "MATH"];
-
-export const classTimeOptions: ReadonlyArray<{ value: ClassTime; label: string }> = [
-  { value: "morning", label: "Morning" },
-  { value: "afternoon", label: "Afternoon" },
-  { value: "evening", label: "Evening" },
-];
-
-/** The five traits surfaced as one-tap chips on the preferences screen. */
-export const quickPreferenceKeys: ReadonlyArray<TraitKey> = [
-  "project-heavy",
-  "code-evaluation",
-  "labs",
-  "clear-grading",
-  "structured",
+  { key: "structured", label: "Structured deadlines", fitPhrase: "structured deadline policy", weakPhrase: "less structured deadlines" },
+  { key: "visual-slides", label: "Detailed visual slides", fitPhrase: "detailed visual slides", weakPhrase: "fewer posted materials" },
+  { key: "responsive", label: "Responsive to questions", fitPhrase: "quick responses", weakPhrase: "slower to answer questions" },
+  { key: "recorded-lectures", label: "Recorded lectures", fitPhrase: "recorded lectures", weakPhrase: "fewer posted recordings" },
+  { key: "available-outside-class", label: "Available outside class", fitPhrase: "available outside class", weakPhrase: "less availability outside class" },
+  { key: "flexible-deadlines", label: "Flexible deadlines", fitPhrase: "flexible deadline policy", weakPhrase: "less flexibility with deadlines" },
+  { key: "flexible-attendance", label: "Flexible attendance", fitPhrase: "flexible attendance policy", weakPhrase: "less flexible attendance" },
+  { key: "extra-credit", label: "Extra credit opportunities", fitPhrase: "extra credit opportunities", weakPhrase: "fewer extra credit opportunities" },
 ];
 
 export interface StudentPreferences {
-  version: 2;
-  departments: DepartmentCode[];
+  version: 3;
   /**
    * Null until the student opts in. The spec asks for academic year only when
    * peer-based recommendations are wanted, so this stays unset by default and
    * recommendations fall back to the whole review corpus without it.
    */
   classStanding: ClassStanding | null;
-  /** Stored for future schedule filtering; not yet used in matching. */
-  classTimes: ClassTime[];
   /**
    * Ordered most important first. The position is the student's ranking, so
    * reordering this array is what changes how much each style counts.
@@ -99,16 +76,13 @@ export function traitWeights(styles: TraitKey[]): Map<TraitKey, number> {
 }
 
 /**
- * The defaults are the three traits that PolyRatings tags can actually
- * substantiate. The previous defaults (project-heavy, code-evaluation, labs)
- * have no equivalent in real data, so a fresh install matched nothing and
- * reported that every professor failed every preference.
+ * Every default has a direct correspondence to a PolyRatings tag, so a fresh
+ * install can make evidence-based comparisons rather than guess at workload,
+ * grading fairness, or lab format.
  */
 export const defaultStudentPreferences: StudentPreferences = {
-  version: 2,
-  departments: ["CSC", "CPE"],
+  version: 3,
   classStanding: null,
-  classTimes: ["morning", "afternoon"],
   learningStyles: ["visual-slides", "responsive", "structured"],
 };
 

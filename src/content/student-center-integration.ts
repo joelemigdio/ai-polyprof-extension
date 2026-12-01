@@ -183,6 +183,7 @@ export class StudentCenterIntegration {
 
   scan(): void {
     const detection = findInstructorDetection(this.options.document);
+    const courseRows = findCourseRows(this.options.document);
     this.options.diagnostics?.instructorFieldsFound(detection.instructorFieldCount);
     this.options.diagnostics?.professorTargetsExtracted(detection.candidates.length);
     this.options.diagnostics?.surfaceTargetsFound({
@@ -192,12 +193,27 @@ export class StudentCenterIntegration {
       classSearch: detection.classSearchTargets,
       shoppingCart: detection.shoppingCartTargets,
     });
+
+    // Schedule Builder is its own native selection workflow. Even after a
+    // course opens, PolyProf would otherwise pre-empt the choice with a
+    // recommendation before the student has chosen sections to compare.
+    if (this.isScheduleBuilderSurface()) {
+      this.hide();
+      return;
+    }
+
     for (const row of groupCandidatesIntoRows(detection.candidates)) {
       if (!this.boundTargets.has(row.element)) this.bindTarget(row);
     }
-    for (const row of findCourseRows(this.options.document)) {
+    for (const row of courseRows) {
       if (!this.boundTargets.has(row.element)) this.bindTarget(row);
     }
+  }
+
+  /** Keeps PolyProf out of Schedule Builder without guessing from CSS classes. */
+  private isScheduleBuilderSurface(): boolean {
+    return Array.from(this.options.document.querySelectorAll<HTMLElement>("a, h1, h2, [role='heading']"))
+      .some((element) => element.textContent?.replace(/\s+/g, " ").trim().toLocaleLowerCase() === "schedule builder");
   }
 
   private queueScan(): void {
@@ -891,20 +907,18 @@ export class StudentCenterIntegration {
     const best = rankProfessors(professors, this.preferences)[0];
     if (best) {
       const explanation = buildRecommendationExplanation(best, this.preferences, aliases);
-      summary.append(
+      // Evidence remains available on demand, but the default card should lead
+      // with the decision—not a paragraph of methodology and caveats.
+      const methodology = this.element("details", "methodology");
+      methodology.append(
+        this.element("summary", undefined, "How this result was calculated"),
         this.element("p", "rec-basis", explanation.headline),
         this.element("p", "rec-factors", describePreferenceFactors(best, this.preferences)),
       );
-      if (explanation.caveat) summary.append(this.element("p", "note caveat", explanation.caveat));
+      if (explanation.caveat) methodology.append(this.element("p", "note caveat", explanation.caveat));
+      methodology.append(this.element("p", "note", `PolyRatings scores are out of ${ratingScaleMax}.`));
+      summary.append(methodology);
     }
-
-    summary.append(
-      this.element(
-        "p",
-        "note",
-        `Fit is generated from your saved preferences; no AI model is used. Ratings and reviews come from PolyRatings, scored out of ${ratingScaleMax}.`,
-      ),
-    );
     return summary;
   }
 

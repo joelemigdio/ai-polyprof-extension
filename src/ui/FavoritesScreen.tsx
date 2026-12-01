@@ -5,7 +5,7 @@ import { PeerIcon, StarIcon } from "./Icons";
 interface FavoritesScreenProps {
   favorites: FavoriteClass[];
   onRemove: (id: string) => void;
-  onOpenCourse: (courseCode: string) => void;
+  onOpenFavorite: (favorite: FavoriteClass) => void;
   onBackHome: () => void;
 }
 
@@ -15,7 +15,7 @@ function savedLabel(savedAt: string): string {
   return `Saved ${new Date(parsed).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`;
 }
 
-export function FavoritesScreen({ favorites, onRemove, onOpenCourse, onBackHome }: FavoritesScreenProps) {
+export function FavoritesScreen({ favorites, onRemove, onOpenFavorite, onBackHome }: FavoritesScreenProps) {
   return (
     <div className="screen">
       <div className="scroll-area">
@@ -49,7 +49,7 @@ export function FavoritesScreen({ favorites, onRemove, onOpenCourse, onBackHome 
                 <button
                   className="entity-card"
                   type="button"
-                  onClick={() => onOpenCourse(favorite.courseCode)}
+                  onClick={() => onOpenFavorite(favorite)}
                 >
                   <div className="card-top">
                     <div className="card-identity">

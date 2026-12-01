@@ -16,7 +16,7 @@ function professor(overrides: Partial<Professor> = {}): Professor {
     supportRating: 3.2,
     reviewCount: 2,
     tags: [],
-    traits: ["project-heavy"],
+    traits: ["visual-slides"],
     weakTraits: [],
     reviews: [],
     ...overrides,
@@ -32,20 +32,20 @@ describe("course professor comparison", () => {
   it("matches provider-backed ratings to instructors currently visible in Student Center", () => {
     const comparisons = buildCourseProfessorComparisons(
       visibleInstructors,
-      [professor(), professor({ id: "grace", name: "Grace Hopper", firstName: "Grace", lastName: "Hopper", starRating: 4, clarityRating: 4, reviewCount: 8, traits: ["labs"] })],
-      { ...createDefaultPreferences(), learningStyles: ["project-heavy"] },
+      [professor(), professor({ id: "grace", name: "Grace Hopper", firstName: "Grace", lastName: "Hopper", starRating: 4, clarityRating: 4, reviewCount: 8, traits: ["recorded-lectures"] })],
+      { ...createDefaultPreferences(), learningStyles: ["visual-slides"] },
     );
 
     expect(comparisons).toHaveLength(2);
-    expect(comparisons[0]).toMatchObject({ overallRating: 3.6, reviewCount: 2, preferenceFit: 96, matchedTraits: ["project-heavy"] });
+    expect(comparisons[0]).toMatchObject({ overallRating: 3.6, reviewCount: 2, preferenceFit: 96, matchedTraits: ["visual-slides"] });
     expect(comparisons[1]).toMatchObject({ overallRating: 4, reviewCount: 8, preferenceFit: 35, matchedTraits: [] });
   });
 
   it("recommends the highest preference fit before a higher overall rating", () => {
     const comparisons = buildCourseProfessorComparisons(
       visibleInstructors,
-      [professor(), professor({ id: "grace", name: "Grace Hopper", firstName: "Grace", lastName: "Hopper", starRating: 4, clarityRating: 4, reviewCount: 8, traits: ["labs"] })],
-      { ...createDefaultPreferences(), learningStyles: ["project-heavy"] },
+      [professor(), professor({ id: "grace", name: "Grace Hopper", firstName: "Grace", lastName: "Hopper", starRating: 4, clarityRating: 4, reviewCount: 8, traits: ["recorded-lectures"] })],
+      { ...createDefaultPreferences(), learningStyles: ["visual-slides"] },
     );
 
     expect(recommendCourseProfessor(comparisons)?.professorId).toBe("ada");

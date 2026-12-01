@@ -1,5 +1,7 @@
 # Student Center Adapter Assumptions
 
+> **Schedule Builder is intentionally not a PolyProf popup surface.** Its course-selection and Select Sections flows are native choice flows; a card there can obscure controls or recommend a professor before the student chooses sections to compare.
+
 The extension content script is scoped to `https://cmsweb.pscs.calpoly.edu/psc/*`, the PeopleSoft application path. It does not read, store, transmit, or alter Student Center records. The extension also holds host permission for `https://api-prod.polyratings.org/*`, which the background service worker uses to read public professor ratings; nothing from the portal is ever sent there.
 
 ## What is verified

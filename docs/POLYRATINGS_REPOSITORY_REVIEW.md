@@ -15,7 +15,7 @@ PolyRatings is a Lerna monorepo with a React/TypeScript frontend, a TypeScript b
 
 ## API assessment
 
-The repository source defines public tRPC procedures including professor listing (`professors.all`) and professor lookup (`professors.get`), but this does **not** establish an approved, stable public API for this extension. No documented third-party API agreement or extension-use authorization was verified. The alpha project therefore does not make calls to PolyRatings or use real PolyRatings data. Its `ProfessorDataService` is an interchangeable seam currently fulfilled only by labelled mock data.
+The repository source defines public tRPC procedures including professor listing (`professors.all`) and professor lookup (`professors.get`), but this does **not** establish an approved, stable public API for this extension. No documented third-party API agreement or extension-use authorization was verified. PolyProf now reads these public endpoints through its own independent `ProfessorDataService` implementation; it does not copy PolyRatings code or assets. Written permission is still required before a public Chrome Web Store distribution.
 
 ## What can be reused safely as ideas
 
@@ -24,7 +24,7 @@ The repository source defines public tRPC procedures including professor listing
 - Public/private data separation and anonymous-review safeguards.
 - A separate data-access layer rather than having UI components directly fetch data.
 
-This project does not copy source code, assets, data, or API clients from PolyRatings.
+This project does not copy source code, assets, or API clients from PolyRatings. It displays responses received from the public endpoints only as an independent client, subject to the distribution permission described above.
 
 ## License
 

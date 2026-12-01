@@ -4,6 +4,7 @@ import { SparkleIcon, StarIcon } from "./Icons";
 interface DashboardScreenProps {
   favorites: FavoriteClass[];
   onOpenFavorites: () => void;
+  onOpenFavorite: (favorite: FavoriteClass) => void;
 }
 
 function savedDetail(favorite: FavoriteClass): string {
@@ -14,7 +15,7 @@ function savedDetail(favorite: FavoriteClass): string {
 }
 
 /** The popup is a companion to Student Center, not a second course catalog. */
-export function DashboardScreen({ favorites, onOpenFavorites }: DashboardScreenProps) {
+export function DashboardScreen({ favorites, onOpenFavorites, onOpenFavorite }: DashboardScreenProps) {
   const preview = favorites.slice(0, 3);
 
   return (
@@ -49,8 +50,8 @@ export function DashboardScreen({ favorites, onOpenFavorites }: DashboardScreenP
                   className="dashboard-favorite"
                   key={favorite.id}
                   type="button"
-                  onClick={onOpenFavorites}
-                  aria-label={`Open favorites: ${favorite.courseCode}, ${savedDetail(favorite)}`}
+                  onClick={() => onOpenFavorite(favorite)}
+                  aria-label={`Open ${favorite.courseCode}, ${savedDetail(favorite)}`}
                 >
                   <StarIcon size={17} />
                   <span>

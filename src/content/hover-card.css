@@ -126,6 +126,16 @@
 }
 .summary p { font-size: 12.5px; line-height: 1.45; margin: 0; }
 .summary .note { font-size: 10.5px; margin-top: 7px; opacity: 0.72; }
+.methodology { margin-top: 8px; }
+.methodology > summary {
+  color: #fff;
+  cursor: pointer;
+  font-size: 11px;
+  font-weight: 600;
+  list-style-position: inside;
+  opacity: 0.85;
+}
+.methodology[open] > summary { margin-bottom: 7px; }
 
 .unrated {
   background: #fff;
