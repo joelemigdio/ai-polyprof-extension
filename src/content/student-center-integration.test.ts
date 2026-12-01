@@ -18,7 +18,7 @@ const professor: Professor = {
   supportRating: 3.2,
   reviewCount: 2,
   tags: ["Uploads Slides"],
-  traits: ["project-heavy", "clear-grading"],
+  traits: ["visual-slides", "structured"],
   weakTraits: [],
   reviews: [
     {
@@ -366,22 +366,19 @@ describe("Student Center integration fixture", () => {
     expect(detection.candidates.map((candidate) => candidate.instructorName)).toEqual(["Dr. Grace Hopper", "Dr. Grace Hopper"]);
   });
 
-  it("detects the verified desktop Schedule Builder table with nested header and cell wrappers", () => {
-    document.body.innerHTML = `<div aria-label="Sections List" role="table"><div role="row"><div><div role="columnheader"><button type="button"><p>section</p></button></div></div><div><div><div role="columnheader"><button type="button"><p>instructor</p></button></div><div role="columnheader"><button type="button"><p>days</p></button></div></div></div></div><div role="row"><div><div role="cell">S01-LEC</div></div><div><div><div role="cell">Dr. Ada Lovelace</div></div><div role="cell">MoWeFr</div></div></div><div role="row"><div><div role="cell">S02-LAB</div></div><div><div><div role="cell">Dr. Ada Lovelace</div></div><div role="cell">TuTh</div></div></div></div></div>`;
+  it("leaves the verified desktop Schedule Builder table unmodified", () => {
+    document.body.innerHTML = `<h1>Schedule Builder</h1><div aria-label="Sections List" role="table"><div role="row"><div><div role="columnheader"><button type="button"><p>section</p></button></div></div><div><div><div role="columnheader"><button type="button"><p>instructor</p></button></div><div role="columnheader"><button type="button"><p>days</p></button></div></div></div></div><div role="row"><div><div role="cell">S01-LEC</div></div><div><div><div role="cell">Dr. Ada Lovelace</div></div><div role="cell">MoWeFr</div></div></div><div role="row"><div><div role="cell">S02-LAB</div></div><div><div><div role="cell">Dr. Ada Lovelace</div></div><div role="cell">TuTh</div></div></div></div></div>`;
     const detection = findInstructorDetection(document);
     expect(detection.scheduleBuilderTargets).toBe(2);
     expect(detection.candidates.map((candidate) => candidate.instructorName)).toEqual(["Dr. Ada Lovelace", "Dr. Ada Lovelace"]);
     const integration = new StudentCenterIntegration({ document, professors: [professor] });
     integration.start();
     const targets = document.querySelectorAll<HTMLElement>("[data-polyratings-hover-target]");
-    expect(targets).toHaveLength(2);
-    expect([...targets].every((target) => target.getAttribute("role") === "cell")).toBe(true);
-    expect([...targets].every((target) => target.textContent === "Dr. Ada Lovelace")).toBe(true);
-    expect(document.querySelector("[role='row'][data-polyratings-hover-target]")).toBeNull();
+    expect(targets).toHaveLength(0);
     integration.stop();
   });
 
-  it("compares every visible instructor from the Schedule Builder Select Sections destination", () => {
+  it("does not attach a course card to the Schedule Builder Select Sections destination", () => {
     const secondProfessor: Professor = {
       ...professor,
       id: "fixture-grace",
@@ -391,28 +388,21 @@ describe("Student Center integration fixture", () => {
       starRating: 4,
       clarityRating: 4,
       reviewCount: 8,
-      traits: ["labs"],
+      traits: ["recorded-lectures"],
     };
-    document.body.innerHTML = `<form><div><h2 id="section-course-heading">CSC 4880 - Artificial Intelligence</h2></div><div aria-label="Sections List" role="table"><div role="row"><div><div role="columnheader">Section</div></div><div><div role="columnheader"><button type="button"><p>Instructor</p></button></div></div></div><div role="row"><div><div role="cell">S01-LEC</div></div><div><div role="cell">Dr. Ada Lovelace</div></div></div><div role="row"><div><div role="cell">S02-LAB</div></div><div><div role="cell">Dr. Grace Hopper</div></div></div></div></form>`;
+    document.body.innerHTML = `<nav><a>Schedule Builder</a></nav><form><div><h2 id="section-course-heading">CSC 4880 - Artificial Intelligence</h2></div><div aria-label="Sections List" role="table"><div role="row"><div><div role="columnheader">Section</div></div><div><div role="columnheader"><button type="button"><p>Instructor</p></button></div></div></div><div role="row"><div><div role="cell">S01-LEC</div></div><div><div role="cell">Dr. Ada Lovelace</div></div></div><div role="row"><div><div role="cell">S02-LAB</div></div><div><div role="cell">Dr. Grace Hopper</div></div></div></div></form>`;
     const rows = findCourseRows(document);
     expect(rows).toHaveLength(1);
     expect(rows[0].course).toEqual({ code: "CSC 4880", title: "Artificial Intelligence" });
     expect(rows[0].instructors.map((instructor) => instructor.displayName)).toEqual(["Dr. Ada Lovelace", "Dr. Grace Hopper"]);
 
-    const integration = new StudentCenterIntegration({
-      document,
-      professors: [professor, secondProfessor],
-      preferences: { ...createDefaultPreferences(), learningStyles: ["labs"] },
-    });
+    const integration = new StudentCenterIntegration({ document, professors: [professor, secondProfessor] });
     integration.start();
     const heading = document.querySelector<HTMLElement>("#section-course-heading")!;
-    expect(heading.getAttribute("data-polyratings-course-hover-target")).toBe("true");
+    expect(heading.getAttribute("data-polyratings-course-hover-target")).toBeNull();
     heading.click();
     const host = document.querySelector<HTMLElement>("#polyratings-hover-host")!;
-    expect(host.shadowRoot?.textContent).toContain("Dr. Ada Lovelace");
-    expect(host.shadowRoot?.textContent).toContain("Dr. Grace Hopper");
-    expect(host.shadowRoot?.textContent).toContain("Recommended professor");
-    expect(host.shadowRoot?.textContent).toContain("Grace Hopper");
+    expect(host.hidden).toBe(true);
     integration.stop();
   });
 
@@ -463,9 +453,9 @@ describe("Student Center integration fixture", () => {
     expect(courses[0].instructors.map((instructor) => instructor.displayName)).toEqual(["Dr. Ada Lovelace"]);
   });
 
-  it("detects verified Schedule Builder course-selection rows and preserves course-code button clicks", () => {
+  it("leaves Schedule Builder course-selection rows alone", () => {
     vi.useFakeTimers();
-    const markup = `<div role="table"><div role="row"><div><p role="columnheader">Course</p></div><div><p role="columnheader">Course Title</p></div><div><p role="columnheader">Units</p></div></div><div role="row" data-row-id="course-3001"><div role="cell"><input aria-label="CSC 3001" type="checkbox"></div><div role="rowheader"><button id="course-code" type="button">CSC 3001</button></div><div role="cell"><p>Modern Application Development</p></div><div role="cell">4</div><button id="select-sections" type="button">Select Sections</button></div><div role="row" data-row-id="course-3710"><div role="cell"><input aria-label="CSC 3710" type="checkbox"></div><div role="rowheader"><button type="button">CSC 3710</button></div><div role="cell"><p>Game Design and Development</p></div><div role="cell">4</div></div></div>`;
+    const markup = `<h1>Schedule Builder</h1><div role="table"><div role="row"><div><p role="columnheader">Course</p></div><div><p role="columnheader">Course Title</p></div><div><p role="columnheader">Units</p></div></div><div role="row" data-row-id="course-3001"><div role="cell"><input aria-label="CSC 3001" type="checkbox"></div><div role="rowheader"><button id="course-code" type="button">CSC 3001</button></div><div role="cell"><p>Modern Application Development</p></div><div role="cell">4</div><button id="select-sections" type="button">Select Sections</button></div><div role="row" data-row-id="course-3710"><div role="cell"><input aria-label="CSC 3710" type="checkbox"></div><div role="rowheader"><button type="button">CSC 3710</button></div><div role="cell"><p>Game Design and Development</p></div><div role="cell">4</div></div></div>`;
     document.body.innerHTML = markup;
     const candidates = findCourseCandidates(document);
     expect(candidates.map((candidate) => candidate.course)).toEqual([
@@ -477,28 +467,23 @@ describe("Student Center integration fixture", () => {
     const integration = new StudentCenterIntegration({ document, professors: [professor] });
     integration.start();
     const courseCode = document.querySelector<HTMLButtonElement>("#course-code")!;
-    const host = document.querySelector<HTMLElement>("#polyratings-hover-host")!;
     let nativeCourseClickCount = 0;
     courseCode.addEventListener("click", () => { nativeCourseClickCount += 1; });
     courseCode.click();
     expect(nativeCourseClickCount).toBe(1);
-    expect(host.hidden).toBe(true);
     // Native button accessibility stays intact; the extension adds no ARIA
-    // overrides that could mask its existing Student Center behavior.
+    // overrides that could mask its existing Student Center behavior or card.
     expect(courseCode.getAttribute("aria-haspopup")).toBeNull();
     expect(courseCode.getAttribute("aria-label")).toBeNull();
 
     courseCode.dispatchEvent(new Event("pointerenter"));
     vi.advanceTimersByTime(250);
-    expect(host.hidden).toBe(false);
-    expect(host.shadowRoot?.textContent).toContain("CSC 3001");
-    expect(host.shadowRoot?.textContent).toContain("Modern Application Development");
-    expect(host.shadowRoot?.textContent).toContain("Select Sections for this course");
-    expect(host.shadowRoot?.querySelector<HTMLButtonElement>(".compare")?.disabled).toBe(true);
+    expect(courseCode.hasAttribute("data-polyratings-course-hover-target")).toBe(false);
+    expect(document.querySelector<HTMLElement>("#polyratings-hover-host")?.hidden).toBe(true);
     integration.stop();
   });
 
-  it("compares the instructors in an open Schedule Builder section list using saved preferences", () => {
+  it("does not bind the Schedule Builder course row when its section list is open", () => {
     const secondProfessor: Professor = {
       ...professor,
       id: "fixture-grace",
@@ -508,28 +493,16 @@ describe("Student Center integration fixture", () => {
       starRating: 4,
       clarityRating: 4,
       reviewCount: 8,
-      traits: ["labs"],
+      traits: ["recorded-lectures"],
     };
-    document.body.innerHTML = `<div role="table"><div role="row"><div role="columnheader">Course</div><div role="columnheader">Course Title</div></div><div role="row" data-row-id="course-4880"><div role="rowheader"><button id="course-code" type="button">CSC 4880</button></div><div role="cell">Artificial Intelligence</div></div></div><div aria-label="Section List" role="group"><ul><li><h3>CSC 4880 — Artificial Intelligence</h3><dl><dt>Instructor</dt><dd>Dr. Ada Lovelace; Dr. Grace Hopper</dd></dl></li></ul></div>`;
-    const integration = new StudentCenterIntegration({
-      document,
-      professors: [professor, secondProfessor],
-      preferences: { ...createDefaultPreferences(), learningStyles: ["project-heavy"] },
-    });
+    document.body.innerHTML = `<h1>Schedule Builder</h1><div role="table"><div role="row"><div role="columnheader">Course</div><div role="columnheader">Course Title</div></div><div role="row" data-row-id="course-4880"><div role="rowheader"><button id="course-code" type="button">CSC 4880</button></div><div role="cell">Artificial Intelligence</div></div></div><div aria-label="Section List" role="group"><ul><li><h3>CSC 4880 — Artificial Intelligence</h3><dl><dt>Instructor</dt><dd>Dr. Ada Lovelace; Dr. Grace Hopper</dd></dl></li></ul></div>`;
+    const integration = new StudentCenterIntegration({ document, professors: [professor, secondProfessor] });
     integration.start();
 
     const target = document.querySelector<HTMLButtonElement>("#course-code")!;
     target.dispatchEvent(new Event("focus"));
-    const host = document.querySelector<HTMLElement>("#polyratings-hover-host")!;
-    expect(host.shadowRoot?.textContent).toContain("Dr. Ada Lovelace");
-    expect(host.shadowRoot?.textContent).toContain("Dr. Grace Hopper");
-    expect(host.shadowRoot?.textContent).toContain("Recommended professor");
-    expect(host.shadowRoot?.textContent).toContain("Ada Lovelace");
-    expect(host.shadowRoot?.textContent).toContain("preference fit");
-
-    integration.updatePreferences({ ...createDefaultPreferences(), learningStyles: ["labs"] });
-    expect(host.shadowRoot?.textContent).toContain("Recommended professor");
-    expect(host.shadowRoot?.textContent).toContain("Grace Hopper");
+    expect(target.hasAttribute("data-polyratings-course-hover-target")).toBe(false);
+    expect(document.querySelector<HTMLElement>("#polyratings-hover-host")?.hidden).toBe(true);
     integration.stop();
   });
 
@@ -538,7 +511,7 @@ describe("Student Center integration fixture", () => {
     const integration = new StudentCenterIntegration({
       document,
       professors: [professor],
-      preferences: { ...createDefaultPreferences(), learningStyles: ["project-heavy"] },
+      preferences: { ...createDefaultPreferences(), learningStyles: ["visual-slides"] },
     });
     integration.start();
 
@@ -560,7 +533,7 @@ describe("Student Center integration fixture", () => {
       starRating: 4,
       clarityRating: 4,
       reviewCount: 8,
-      traits: ["labs"],
+      traits: ["recorded-lectures"],
     };
     document.body.innerHTML = `<div><h2 id="class-search-course-heading">Artificial Intelligence <span>| CSC 4880</span></h2><table role="treegrid" aria-label="Artificial Intelligence, Computer Science 4880 Classes"><thead><tr><th role="columnheader" id="result-CLASS_SECTION">Section</th><th role="columnheader" id="result-INSTRUCTOR">Instructor</th></tr></thead><tbody><tr data-row-id="0" aria-level="1"><td role="rowheader" id="result-0_CLASS_SECTION">S01-LEC</td><td role="gridcell" id="result-0_INSTRUCTOR"><span><div aria-hidden="false">Dr. Ada Lovelace</div></span></td></tr><tr data-row-id="1" aria-level="1"><td role="rowheader" id="result-1_CLASS_SECTION">S02-LAB</td><td role="gridcell" id="result-1_INSTRUCTOR"><span><div aria-hidden="false">Dr. Grace Hopper</div></span></td></tr></tbody></table></div>`;
     const rows = findCourseRows(document);
@@ -571,7 +544,7 @@ describe("Student Center integration fixture", () => {
     const integration = new StudentCenterIntegration({
       document,
       professors: [professor, secondProfessor],
-      preferences: { ...createDefaultPreferences(), learningStyles: ["labs"] },
+      preferences: { ...createDefaultPreferences(), learningStyles: ["recorded-lectures"] },
     });
     integration.start();
     const heading = document.querySelector<HTMLElement>("#class-search-course-heading")!;
@@ -927,6 +900,18 @@ describe("Student Center integration fixture", () => {
     integration.stop();
   });
 
+  it("keeps recommendation methodology collapsed in the default hover-card summary", () => {
+    const integration = setFixture(`<div aria-label="Section List" role="group"><li data-polyratings-course-row><strong data-polyratings-course-code>CSC 4880</strong><span class="prof-name" data-name="dr. ada lovelace">Dr. Ada Lovelace</span></li></div>`);
+    document.querySelector<HTMLElement>("[data-polyratings-hover-target]")!.click();
+
+    const summary = document.querySelector<HTMLElement>("#polyratings-hover-host")?.shadowRoot?.querySelector<HTMLElement>(".summary")!;
+    const methodology = summary.querySelector<HTMLDetailsElement>("details.methodology")!;
+    expect(methodology.open).toBe(false);
+    expect(methodology.textContent).toContain("How this result was calculated");
+    expect(summary.textContent).not.toContain("no AI model is used");
+    integration.stop();
+  });
+
   it("lists every professor teaching one class and re-renders when preferences change", () => {
     const second: Professor = {
       ...professor,
@@ -934,14 +919,14 @@ describe("Student Center integration fixture", () => {
       name: "Grace Hopper",
       firstName: "Grace",
       lastName: "Hopper",
-      traits: ["labs"],
+      traits: ["recorded-lectures"],
     };
     document.documentElement.setAttribute("data-polyratings-fixture", "");
     document.body.innerHTML = `<div aria-label="Section List" role="group"><li data-polyratings-course-row><strong data-polyratings-course-code>CSC 430</strong><dl><dt>Instructor</dt><dd>Dr. Ada Lovelace; Dr. Grace Hopper</dd></dl></li></div>`;
     const integration = new StudentCenterIntegration({
       document,
       professors: [professor, second],
-      preferences: { ...createDefaultPreferences(), learningStyles: ["project-heavy"] },
+      preferences: { ...createDefaultPreferences(), learningStyles: ["visual-slides"] },
     });
     integration.start();
 
@@ -950,7 +935,7 @@ describe("Student Center integration fixture", () => {
     expect(host.shadowRoot?.querySelectorAll(".prof")).toHaveLength(2);
     expect(host.shadowRoot?.textContent).toContain("Ada Lovelace fits best");
 
-    integration.updatePreferences({ ...createDefaultPreferences(), learningStyles: ["labs"] });
+    integration.updatePreferences({ ...createDefaultPreferences(), learningStyles: ["recorded-lectures"] });
     expect(host.shadowRoot?.textContent).toContain("Grace Hopper fits best");
     integration.stop();
   });
@@ -965,27 +950,25 @@ describe("Student Center integration fixture", () => {
     integration.stop();
   });
 
-  it("detects dynamically rendered Schedule Builder course-selection rows without duplicate card targets", async () => {
+  it("ignores dynamically rendered Schedule Builder course-selection rows", async () => {
     vi.useFakeTimers();
-    const integration = setFixture(`<div role="table"><div role="row"><p role="columnheader">Course</p><p role="columnheader">Course Title</p></div><div id="course-rows"></div></div>`);
+    const integration = setFixture(`<h1>Schedule Builder</h1><div role="table"><div role="row"><p role="columnheader">Course</p><p role="columnheader">Course Title</p></div><div id="course-rows"></div></div>`);
     document.querySelector("#course-rows")?.insertAdjacentHTML("beforeend", `<div role="row" data-row-id="course-3001"><div role="cell"><input type="checkbox" aria-label="CSC 3001"></div><div role="rowheader"><button type="button">CSC 3001</button></div><div role="cell">Modern Application Development</div></div>`);
     await Promise.resolve();
     vi.advanceTimersByTime(50);
-    const target = document.querySelector<HTMLElement>("[data-polyratings-course-hover-target]")!;
-    expect(target.textContent).toBe("CSC 3001");
+    expect(document.querySelector("[data-polyratings-course-hover-target]")).toBeNull();
     integration.scan();
-    expect(document.querySelectorAll("[data-polyratings-course-hover-target]")).toHaveLength(1);
+    expect(document.querySelectorAll("[data-polyratings-course-hover-target]")).toHaveLength(0);
     integration.stop();
   });
 
-  it("detects dynamically inserted Schedule Builder Instructor fields", async () => {
+  it("ignores dynamically inserted Schedule Builder Instructor fields", async () => {
     vi.useFakeTimers();
-    const integration = setFixture("<div aria-label=\"Section List\" role=\"group\"><ul></ul></div>");
+    const integration = setFixture("<h1>Schedule Builder</h1><div aria-label=\"Section List\" role=\"group\"><ul></ul></div>");
     document.querySelector("ul")?.insertAdjacentHTML("beforeend", `<li><dl><dt>Instructor</dt><dd>Dr. Grace Hopper</dd></dl></li>`);
     await Promise.resolve();
     vi.advanceTimersByTime(50);
-    expect(document.querySelectorAll("[data-polyratings-hover-target]")).toHaveLength(1);
-    expect(document.querySelector("[data-polyratings-hover-target]")?.getAttribute("aria-label")).toContain("Dr. Grace Hopper");
+    expect(document.querySelectorAll("[data-polyratings-hover-target]")).toHaveLength(0);
     integration.stop();
   });
 

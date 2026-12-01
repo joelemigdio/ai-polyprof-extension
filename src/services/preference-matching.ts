@@ -50,13 +50,17 @@ export function matchProfessor(professor: Professor, preferences: StudentPrefere
   // more than matching their last. Weights already sum to 1.
   const weights = traitWeights(selected);
   const overlap = matchedTraits.reduce((sum, key) => sum + (weights.get(key) ?? 0), 0);
+  const conflicts = conflictingTraits.reduce((sum, key) => sum + (weights.get(key) ?? 0), 0);
   const ratingStrength = (professor.starRating + professor.clarityRating) / (2 * ratingScaleMax);
-  const matchPercent = Math.round(100 * (overlapWeight * overlap + ratingWeight * ratingStrength));
+  // A corroborated tradeoff lowers the fit only when the student selected that
+  // preference. Unknown evidence stays neutral rather than being treated as a
+  // match or a penalty.
+  const matchPercent = Math.round(100 * Math.max(0, overlapWeight * (overlap - conflicts) + ratingWeight * ratingStrength));
 
   return {
     matchPercent,
-    fitLine: buildFitLine(professor, matchedTraits),
-    hasCaveat: professor.weakTraits.length > 0 && matchedTraits.length > 0,
+    fitLine: buildFitLine(professor, matchedTraits, conflictingTraits),
+    hasCaveat: conflictingTraits.length > 0 && matchedTraits.length > 0,
     matchedTraits,
     conflictingTraits,
   };
@@ -68,10 +72,11 @@ const maxFitPhrases = 2;
  * Lists the professor's own traits rather than only the overlap, so a card still
  * describes them when nothing matches. Preference-matched traits lead the list.
  */
-function buildFitLine(professor: Professor, matched: TraitKey[]): string {
-  if (professor.weakTraits.length > 0 && matched.length > 0) {
-    return `Strong fit, but ${traitWeakPhrase(professor.weakTraits[0])} than preferred`;
+function buildFitLine(professor: Professor, matched: TraitKey[], conflicts: TraitKey[]): string {
+  if (conflicts.length > 0 && matched.length > 0) {
+    return `Strong fit, but ${traitWeakPhrase(conflicts[0])} than preferred`;
   }
+  if (conflicts.length > 0) return `${capitalizeFirst(traitWeakPhrase(conflicts[0]))} than preferred`;
   if (professor.traits.length === 0) return "No teaching characteristics are recorded yet";
 
   const ordered = [
@@ -119,8 +124,8 @@ export function buildClassSummary(professors: Professor[], preferences: StudentP
     sentences.push(`No one here matches your top priority, ${topPriority}.`);
   }
 
-  if (best.weakTraits.length > 0) {
-    sentences.push(`Be aware of ${traitWeakPhrase(best.weakTraits[0])} than you prefer.`);
+  if (bestMatch.conflictingTraits.length > 0) {
+    sentences.push(`Be aware of ${traitWeakPhrase(bestMatch.conflictingTraits[0])} than you prefer.`);
   }
 
   const runnerUp = rest[0];
@@ -139,7 +144,7 @@ export function buildClassSummary(professors: Professor[], preferences: StudentP
 export function buildRecommendationReason(professor: Professor, preferences: StudentPreferences): string {
   const { matchedTraits } = matchProfessor(professor, preferences);
   if (matchedTraits.length === 0) {
-    return `Highest combined rating among your departments, though no selected learning style matched.`;
+    return "Highest combined rating among the available professors, though no selected learning style matched.";
   }
   // matchedTraits already follows the student's ranking, so the first entry is
   // the highest-priority style this professor satisfies.

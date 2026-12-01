@@ -12,13 +12,11 @@ describe("normalizePreferences", () => {
     expect(normalizePreferences(7)).toEqual(defaults);
   });
 
-  it("keeps a fully valid stored value intact", () => {
+  it("keeps a fully valid stored value intact apart from its current version", () => {
     const stored = {
-      version: 2,
-      departments: ["CSC"],
+      version: 3,
       classStanding: "Junior",
-      classTimes: ["evening"],
-      learningStyles: ["responsive", "structured"],
+      learningStyles: ["recorded-lectures", "visual-slides"],
     };
 
     expect(normalizePreferences(stored)).toEqual(stored);
@@ -32,31 +30,30 @@ describe("normalizePreferences", () => {
     expect(second.learningStyles).toEqual(["visual-slides", "responsive", "structured"]);
   });
 
-  it("drops unknown entries rather than failing the whole load", () => {
+  it("drops unknown and retired choices rather than failing the whole load", () => {
     const result = normalizePreferences({
-      departments: ["CSC", "BASKETWEAVING"],
-      learningStyles: ["responsive", "telepathy"],
-      classTimes: ["evening", "midnight"],
+      learningStyles: ["responsive", "telepathy", "project-heavy", "extra-credit"],
     });
 
-    expect(result.departments).toEqual(["CSC"]);
-    expect(result.learningStyles).toEqual(["responsive"]);
-    expect(result.classTimes).toEqual(["evening"]);
+    expect(result.learningStyles).toEqual(["responsive", "extra-credit"]);
+  });
+
+  it("keeps the evidence-backed flexible-attendance choice", () => {
+    expect(normalizePreferences({ learningStyles: ["flexible-attendance"] }).learningStyles)
+      .toEqual(["flexible-attendance"]);
   });
 
   it("keeps an explicitly emptied list empty instead of restoring defaults", () => {
-    const result = normalizePreferences({ departments: [], learningStyles: [], classTimes: [] });
+    expect(normalizePreferences({ learningStyles: [] }).learningStyles).toEqual([]);
+  });
 
-    expect(result.departments).toEqual([]);
-    expect(result.learningStyles).toEqual([]);
-    expect(result.classTimes).toEqual([]);
+  it("gives a retired-only preference list the new evidence-backed defaults", () => {
+    expect(normalizePreferences({ learningStyles: ["project-heavy", "labs"] }).learningStyles)
+      .toEqual(defaults.learningStyles);
   });
 
   it("falls back to defaults when a list is the wrong type entirely", () => {
-    const result = normalizePreferences({ departments: "CSC", learningStyles: 5 });
-
-    expect(result.departments).toEqual(defaults.departments);
-    expect(result.learningStyles).toEqual(defaults.learningStyles);
+    expect(normalizePreferences({ learningStyles: 5 }).learningStyles).toEqual(defaults.learningStyles);
   });
 
   it("leaves class standing unset by default, since it is opt-in", () => {
@@ -80,11 +77,19 @@ describe("normalizePreferences", () => {
     expect(normalizePreferences({ classStanding: null }).classStanding).toBeNull();
   });
 
-  it("upgrades a legacy record that predates class standing", () => {
-    const result = normalizePreferences({ version: 1, departments: ["CSC"], learningStyles: ["labs"] });
+  it("upgrades legacy records and removes retired, unsupported preference choices", () => {
+    const result = normalizePreferences({
+      version: 2,
+      departments: ["CSC"],
+      classTimes: ["morning"],
+      classStanding: "Senior",
+      learningStyles: ["labs", "visual-slides"],
+    });
 
-    expect(result.version).toBe(2);
-    expect(result.classStanding).toBeNull();
-    expect(result.learningStyles).toEqual(["labs"]);
+    expect(result).toEqual({
+      version: 3,
+      classStanding: "Senior",
+      learningStyles: ["visual-slides"],
+    });
   });
 });

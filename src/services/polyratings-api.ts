@@ -73,17 +73,24 @@ export function unwrapTrpc<T>(body: unknown): T {
  * traits. Only tags with a genuine correspondence are listed; the rest are shown
  * to students verbatim instead of being forced into a trait.
  *
- * Five traits have no PolyRatings equivalent at all (project-heavy,
- * code-evaluation, labs, clear-grading, light-midterms), so preference matching
- * on those cannot fire against real data.
+ * PolyProf deliberately exposes only traits with this direct tag evidence. It
+ * does not infer workload, grading fairness, or lab format from missing data.
  */
 const tagTraits: Record<string, { trait: TraitKey; weak: boolean }> = {
   "Uploads Slides": { trait: "visual-slides", weak: false },
   "Class Handouts": { trait: "visual-slides", weak: false },
+  "Recorded Lectures": { trait: "recorded-lectures", weak: false },
   "Fast Response Time": { trait: "responsive", weak: false },
-  "High In-Person Availability": { trait: "responsive", weak: false },
+  "High In-Person Availability": { trait: "available-outside-class", weak: false },
+  "Accessible Outside Class": { trait: "available-outside-class", weak: false },
   "Inflexible Deadline Policy": { trait: "structured", weak: false },
-  "Flexible Deadline Policy": { trait: "structured", weak: true },
+  "Flexible Deadline Policy": { trait: "flexible-deadlines", weak: false },
+  // These tags document an attendance requirement, not a positive claim that
+  // another instructor is flexible. They therefore only count as a tradeoff
+  // for a student who explicitly prioritizes flexible attendance.
+  "Attendance Mandatory": { trait: "flexible-attendance", weak: true },
+  "Participation Matters": { trait: "flexible-attendance", weak: true },
+  "Extra Credit": { trait: "extra-credit", weak: false },
   "Does Not Use Canvas": { trait: "structured", weak: true },
 };
 

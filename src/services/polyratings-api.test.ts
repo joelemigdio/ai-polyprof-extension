@@ -82,19 +82,40 @@ describe("toProfessor", () => {
   });
 
   it("records a tag that signals the absence of a trait as a weakness", () => {
-    const professor = toProfessor(raw({ tags: { "Flexible Deadline Policy": 4 } }));
+    const professor = toProfessor(raw({ tags: { "Does Not Use Canvas": 4 } }));
 
     expect(professor.weakTraits).toContain("structured");
     expect(professor.traits).not.toContain("structured");
   });
 
-  it("trusts neither side when tags report a trait both ways", () => {
+  it("records flexible deadlines as their own positive teaching characteristic", () => {
     const professor = toProfessor(
-      raw({ tags: { "Inflexible Deadline Policy": 3, "Flexible Deadline Policy": 3 } }),
+      raw({ tags: { "Flexible Deadline Policy": 3 } }),
     );
 
-    expect(professor.weakTraits).not.toContain("structured");
-    expect(professor.traits).toContain("structured");
+    expect(professor.traits).toContain("flexible-deadlines");
+    expect(professor.weakTraits).not.toContain("flexible-deadlines");
+  });
+
+  it("treats mandatory attendance as a flexible-attendance tradeoff", () => {
+    const professor = toProfessor(raw({
+      tags: { "Attendance Mandatory": 3, "Participation Matters": 2 },
+    }));
+
+    expect(professor.weakTraits).toContain("flexible-attendance");
+    expect(professor.traits).not.toContain("flexible-attendance");
+  });
+
+  it("maps recorded lectures, extra credit, and availability tags to separate choices", () => {
+    const professor = toProfessor(raw({
+      tags: { "Recorded Lectures": 3, "Extra Credit": 3, "Accessible Outside Class": 3 },
+    }));
+
+    expect(professor.traits).toEqual(expect.arrayContaining([
+      "recorded-lectures",
+      "extra-credit",
+      "available-outside-class",
+    ]));
   });
 
   it("ignores tags outside the known vocabulary", () => {

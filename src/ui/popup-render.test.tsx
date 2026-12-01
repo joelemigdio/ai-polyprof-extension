@@ -8,7 +8,7 @@ import { DetailScreen } from "./DetailScreen";
 import { DashboardScreen } from "./DashboardScreen";
 import { ResultsScreen } from "./ResultsScreen";
 import { FavoritesScreen } from "./FavoritesScreen";
-import { SearchScreen } from "./SearchScreen";
+import { PreferencesScreen } from "./PreferencesScreen";
 
 const professor: Professor = {
   id: "ada",
@@ -79,7 +79,7 @@ describe("DetailScreen", () => {
 describe("FavoritesScreen", () => {
   it("invites the student to save something when the list is empty", () => {
     const markup = renderToStaticMarkup(
-      <FavoritesScreen favorites={[]} onRemove={() => {}} onOpenCourse={() => {}} onBackHome={() => {}} />,
+      <FavoritesScreen favorites={[]} onRemove={() => {}} onOpenFavorite={() => {}} onBackHome={() => {}} />,
     );
 
     expect(markup).toContain("have not saved a course or section yet");
@@ -102,7 +102,7 @@ describe("FavoritesScreen", () => {
           },
         ]}
         onRemove={() => {}}
-        onOpenCourse={() => {}}
+        onOpenFavorite={() => {}}
         onBackHome={() => {}}
       />,
     );
@@ -129,7 +129,7 @@ describe("FavoritesScreen", () => {
           },
         ]}
         onRemove={() => {}}
-        onOpenCourse={() => {}}
+        onOpenFavorite={() => {}}
         onBackHome={() => {}}
       />,
     );
@@ -155,7 +155,7 @@ describe("FavoritesScreen", () => {
           savedAt: "2026-11-16T00:00:00.000Z",
         }]}
         onRemove={() => {}}
-        onOpenCourse={() => {}}
+        onOpenFavorite={() => {}}
         onBackHome={() => {}}
       />,
     );
@@ -167,31 +167,20 @@ describe("FavoritesScreen", () => {
   });
 });
 
-describe("SearchScreen", () => {
-  it("keeps the opening view focused on starting a search", () => {
+describe("PreferencesScreen", () => {
+  it("uses drag grips for priority ordering without duplicate quick preferences", () => {
     const markup = renderToStaticMarkup(
-      <SearchScreen
-        courses={[{
-          code: "CSC 4880",
-          title: "Artificial Intelligence",
-          department: "CSC",
-          term: "Winter '26",
-          professorIds: [professor.id],
-        }]}
-        professorsById={new Map([[professor.id, professor]])}
+      <PreferencesScreen
         preferences={createDefaultPreferences()}
-        favoriteIds={new Set()}
-        onToggleFavorite={() => {}}
-        onSelectCourse={() => {}}
-        onOpenPreferences={() => {}}
+        onChange={() => {}}
       />,
     );
 
-    expect(markup).toContain("Find a class or professor");
-    expect(markup).not.toContain("Suggested classes");
-    expect(markup).not.toContain("Search results");
-    expect(markup).not.toContain("Artificial Intelligence");
-    expect(markup).not.toContain("Franz Kurfess");
+    expect(markup).toContain("Drag the grip to reorder");
+    expect(markup).toContain('class="rank-grip"');
+    expect(markup).toContain("Flexible attendance");
+    expect(markup).not.toContain("Quick preferences");
+    expect(markup).not.toContain("rank-button");
   });
 });
 
@@ -213,6 +202,7 @@ describe("DashboardScreen", () => {
           savedAt: "2026-11-16T00:00:00.000Z",
         }]}
         onOpenFavorites={() => {}}
+        onOpenFavorite={() => {}}
       />,
     );
 
@@ -290,7 +280,7 @@ describe("ResultsScreen recommendation panel", () => {
     expect(render()).not.toContain("disabled");
   });
 
-  it("disables Compare when only one professor teaches the class", () => {
+  it("does not show a recommendation panel when only one professor is available", () => {
     const markup = renderToStaticMarkup(
       <ResultsScreen
         course={course}
@@ -302,7 +292,8 @@ describe("ResultsScreen recommendation panel", () => {
       />,
     );
 
-    expect(markup).toContain("disabled");
+    expect(markup).not.toContain("Recommended fit");
+    expect(markup).not.toContain("Compare");
   });
 });
 

@@ -10,11 +10,13 @@ import { ComparisonScreen } from "./ComparisonScreen";
 import { DashboardScreen } from "./DashboardScreen";
 import { DetailScreen } from "./DetailScreen";
 import { FavoritesScreen } from "./FavoritesScreen";
+import { courseForFavorite, professorForFavorite } from "./favorite-navigation";
 import { MatchingBanner } from "./MatchingBanner";
 import { PreferencesScreen } from "./PreferencesScreen";
 import { ResultsScreen } from "./ResultsScreen";
 
 type View = "home" | "results" | "detail" | "preferences" | "favorites" | "compare";
+type ReturnView = "home" | "results" | "favorites";
 
 export function App() {
   const [professors, setProfessors] = useState<Professor[]>([]);
@@ -26,23 +28,17 @@ export function App() {
   const [view, setView] = useState<View>("home");
   const [selectedCourse, setSelectedCourse] = useState<CourseOffering | null>(null);
   const [selectedProfessor, setSelectedProfessor] = useState<Professor | null>(null);
+  const [resultsReturnView, setResultsReturnView] = useState<"home" | "favorites">("home");
+  const [detailReturnView, setDetailReturnView] = useState<ReturnView>("home");
 
   useEffect(() => {
     void Promise.all([
-      polyratingsDataService.getProfessorResults(),
-      polyratingsDataService.getCourseOfferings(),
       loadPreferences().catch(() => createDefaultPreferences()),
       loadFavorites().catch(() => [] as FavoriteClass[]),
     ])
-      .then(([professorResults, courseResults, storedPreferences, storedFavorites]) => {
-        setProfessors(professorResults);
-        setCourses(courseResults);
+      .then(([storedPreferences, storedFavorites]) => {
         setPreferences(storedPreferences);
         setFavorites(storedFavorites);
-        setLoadError(null);
-      })
-      .catch(() => {
-        setLoadError("PolyProf could not load class and professor data. Check your connection, then reopen the extension.");
       })
       .finally(() => setIsLoading(false));
   }, []);
@@ -59,12 +55,59 @@ export function App() {
       .filter((professor): professor is Professor => Boolean(professor));
   }, [professorsById, selectedCourse]);
 
-  const openCourseByCode = useCallback((courseCode: string) => {
-    const course = courses.find((entry) => entry.code === courseCode);
-    if (!course) return;
-    setSelectedCourse(course);
-    setView("results");
-  }, [courses]);
+  const openProfessorProfile = useCallback(async (professor: Professor, returnView: ReturnView) => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      const detail = await polyratingsDataService.getProfessorDetail(professor.id);
+      setProfessors((current) => current.map((entry) => entry.id === detail.id ? detail : entry));
+      setSelectedProfessor(detail);
+    } catch {
+      // Keep the profile usable if the individual review request fails.
+      setSelectedProfessor(professor);
+    } finally {
+      setDetailReturnView(returnView);
+      setView("detail");
+      setIsLoading(false);
+    }
+  }, []);
+
+  const openFavorite = useCallback(async (favorite: FavoriteClass, returnView: "home" | "favorites") => {
+    setIsLoading(true);
+    setLoadError(null);
+    try {
+      // The dashboard does not need the full index. Fetch it only when the
+      // student opens a saved course, then retain it for the popup session.
+      const [nextProfessors, nextCourses] = professors.length > 0 && courses.length > 0
+        ? [professors, courses]
+        : await Promise.all([
+          polyratingsDataService.getProfessorResults(),
+          polyratingsDataService.getCourseOfferings(),
+        ]);
+      setProfessors(nextProfessors);
+      setCourses(nextCourses);
+
+      const course = courseForFavorite(favorite, nextCourses, nextProfessors);
+      if (!course) {
+        setLoadError("PolyRatings no longer lists this saved class or professor. Its saved rating is still shown in Favorites, where you can remove it if you no longer need it.");
+        return;
+      }
+      setSelectedCourse(course);
+      const savedProfessor = favorite.kind === "section"
+        ? professorForFavorite(favorite, nextProfessors)
+        : null;
+      if (savedProfessor) {
+        await openProfessorProfile(savedProfessor, returnView);
+        return;
+      }
+      setResultsReturnView(returnView);
+      setView("results");
+    } catch {
+      setLoadError("PolyProf could not load professor data. Check your connection, then try again.");
+    } finally {
+      setIsLoading(false);
+    }
+  }, [courses, openProfessorProfile, professors]);
 
   const matchingSummary = preferences.learningStyles.length > 0
     ? `${preferences.learningStyles.map((key, index) => (index === 0 ? traitLabel(key) : traitLabel(key).toLowerCase())).join(", ")}.`
@@ -92,7 +135,11 @@ export function App() {
       {!isLoading && !loadError && view === "home" ? (
         <>
           <MatchingBanner summary={matchingSummary} onEdit={() => setView("preferences")} />
-          <DashboardScreen favorites={favorites} onOpenFavorites={() => setView("favorites")} />
+          <DashboardScreen
+            favorites={favorites}
+            onOpenFavorites={() => setView("favorites")}
+            onOpenFavorite={(favorite) => void openFavorite(favorite, "home")}
+          />
         </>
       ) : null}
 
@@ -101,12 +148,9 @@ export function App() {
           course={selectedCourse}
           professors={courseProfessors}
           preferences={preferences}
-          onSelectProfessor={(professor) => {
-            setSelectedProfessor(professor);
-            setView("detail");
-          }}
+          onSelectProfessor={(professor) => void openProfessorProfile(professor, "results")}
           onCompare={() => setView("compare")}
-          onBack={() => setView("home")}
+          onBack={() => setView(resultsReturnView)}
         />
       ) : null}
 
@@ -114,7 +158,7 @@ export function App() {
         <DetailScreen
           professor={selectedProfessor}
           preferences={preferences}
-          onBack={() => setView(selectedCourse ? "results" : "home")}
+          onBack={() => setView(detailReturnView)}
         />
       ) : null}
 
@@ -130,7 +174,7 @@ export function App() {
         <FavoritesScreen
           favorites={favorites}
           onRemove={(id) => void removeFavorite(id).then(setFavorites)}
-          onOpenCourse={openCourseByCode}
+          onOpenFavorite={(favorite) => void openFavorite(favorite, "favorites")}
           onBackHome={() => setView("home")}
         />
       ) : null}

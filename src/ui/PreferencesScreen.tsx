@@ -1,15 +1,10 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type DragEvent, type KeyboardEvent } from "react";
 import {
   classStandingOptions,
-  classTimeOptions,
-  departmentOptions,
-  quickPreferenceKeys,
   traitDefinitions,
   traitLabel,
   traitWeights,
   type ClassStanding,
-  type ClassTime,
-  type DepartmentCode,
   type StudentPreferences,
   type TraitKey,
 } from "../models/preferences";
@@ -25,6 +20,9 @@ interface PreferencesScreenProps {
 
 export function PreferencesScreen({ preferences, onChange }: PreferencesScreenProps) {
   const [status, setStatus] = useState<string | null>(null);
+  const [draggedStyle, setDraggedStyle] = useState<TraitKey | null>(null);
+  const [keyboardStyle, setKeyboardStyle] = useState<TraitKey | null>(null);
+  const [reorderStatus, setReorderStatus] = useState("");
   const learningStyleRef = useRef<HTMLDetailsElement>(null);
 
   function update(partial: Partial<StudentPreferences>) {
@@ -34,21 +32,63 @@ export function PreferencesScreen({ preferences, onChange }: PreferencesScreenPr
 
   const weights = traitWeights(preferences.learningStyles);
 
-  /** Swaps with the neighbour; React keys the rows by trait so focus follows the button. */
+  /** Moves one selected style while preserving the rest of the student's ranking. */
   function moveStyle(index: number, delta: number) {
     const next = [...preferences.learningStyles];
     const target = index + delta;
     if (target < 0 || target >= next.length) return;
     [next[index], next[target]] = [next[target], next[index]];
     update({ learningStyles: next });
+    setReorderStatus(`${traitLabel(next[target])} moved to priority ${target + 1}.`);
   }
 
-  function toggleQuickPreference(key: TraitKey) {
-    update({
-      learningStyles: preferences.learningStyles.includes(key)
-        ? preferences.learningStyles.filter((item) => item !== key)
-        : [...preferences.learningStyles, key],
-    });
+  function moveStyleTo(style: TraitKey, targetStyle: TraitKey) {
+    const from = preferences.learningStyles.indexOf(style);
+    const target = preferences.learningStyles.indexOf(targetStyle);
+    if (from < 0 || target < 0 || from === target) return;
+    const next = [...preferences.learningStyles];
+    next.splice(from, 1);
+    next.splice(target, 0, style);
+    update({ learningStyles: next });
+    setReorderStatus(`${traitLabel(style)} moved to priority ${next.indexOf(style) + 1}.`);
+  }
+
+  function beginDrag(event: DragEvent<HTMLLIElement>, key: TraitKey) {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData("text/plain", key);
+    setDraggedStyle(key);
+  }
+
+  function dropStyle(event: DragEvent<HTMLLIElement>, target: TraitKey) {
+    event.preventDefault();
+    const source = event.dataTransfer.getData("text/plain") as TraitKey || draggedStyle;
+    if (source && preferences.learningStyles.includes(source)) moveStyleTo(source, target);
+    setDraggedStyle(null);
+  }
+
+  function handleGripKeyDown(event: KeyboardEvent<HTMLButtonElement>, key: TraitKey, index: number) {
+    if (event.key === "Escape" && keyboardStyle === key) {
+      event.preventDefault();
+      setKeyboardStyle(null);
+      setReorderStatus(`Finished reordering ${traitLabel(key)}.`);
+      return;
+    }
+    if (keyboardStyle !== key) return;
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      moveStyle(index, -1);
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      moveStyle(index, 1);
+    }
+  }
+
+  function toggleKeyboardReorder(key: TraitKey) {
+    const isActivating = keyboardStyle !== key;
+    setKeyboardStyle(isActivating ? key : null);
+    setReorderStatus(isActivating
+      ? `Reordering ${traitLabel(key)}. Use the up and down arrow keys, then press Enter to finish.`
+      : `Finished reordering ${traitLabel(key)}.`);
   }
 
   async function handleSave() {
@@ -79,24 +119,16 @@ export function PreferencesScreen({ preferences, onChange }: PreferencesScreenPr
   return (
     <div className="screen">
       <MatchingBanner
-        summary="Class time, learning style, department, and professor vibe"
+        summary="Teaching styles that matter to you"
         onEdit={revealLearningStyles}
       />
 
       <div className="scroll-area">
         <h1 className="prefs-title">Class &amp; Professor Preferences</h1>
         <p className="prefs-intro">
-          Tell us when you prefer to take classes, how you learn best, and the department and professor vibe that fits
-          you. We'll use these preferences to personalize your future search results.
+          Choose the teaching characteristics that matter most. PolyProf uses them when it compares instructors on a
+          Student Center class page.
         </p>
-
-        <MultiSelect<DepartmentCode>
-          label="Department"
-          placeholder="Any department"
-          options={departmentOptions.map((code) => ({ value: code, label: code }))}
-          selected={preferences.departments}
-          onChange={(departments) => update({ departments })}
-        />
 
         <div className="field">
           <label className="section-label" htmlFor="class-standing">Class standing</label>
@@ -119,14 +151,6 @@ export function PreferencesScreen({ preferences, onChange }: PreferencesScreenPr
           </select>
         </div>
 
-        <MultiSelect<ClassTime>
-          label="Class time"
-          placeholder="Any time"
-          options={classTimeOptions}
-          selected={preferences.classTimes}
-          onChange={(classTimes) => update({ classTimes })}
-        />
-
         <MultiSelect<TraitKey>
           ref={learningStyleRef}
           label="Learning style"
@@ -140,56 +164,41 @@ export function PreferencesScreen({ preferences, onChange }: PreferencesScreenPr
           <div className="field">
             <p className="section-label" id="priority-label">Preference priority</p>
             <p className="prefs-hint">
-              Ranked most important first. Your top preference counts most when professors are ranked.
+              Ranked most important first. Drag the grip to reorder; keyboard users can activate a grip and use the arrow keys.
             </p>
             <ol className="rank-list" aria-labelledby="priority-label">
               {preferences.learningStyles.map((key, index) => (
-                <li className="rank-item" key={key}>
+                <li
+                  className={`rank-item${draggedStyle === key ? " is-dragging" : ""}`}
+                  key={key}
+                  draggable
+                  onDragStart={(event) => beginDrag(event, key)}
+                  onDragOver={(event) => event.preventDefault()}
+                  onDrop={(event) => dropStyle(event, key)}
+                  onDragEnd={() => setDraggedStyle(null)}
+                >
+                  <button
+                    className="rank-grip"
+                    type="button"
+                    aria-label={keyboardStyle === key
+                      ? `Finish reordering ${traitLabel(key)}`
+                      : `Reorder ${traitLabel(key)}. Press Enter, then use the up and down arrow keys.`}
+                    aria-pressed={keyboardStyle === key}
+                    onKeyDown={(event) => handleGripKeyDown(event, key, index)}
+                    onClick={() => toggleKeyboardReorder(key)}
+                    title={`Reorder ${traitLabel(key)}`}
+                  >
+                    <span aria-hidden="true">⠿</span>
+                  </button>
                   <span className="rank-number" aria-hidden="true">{index + 1}</span>
                   <span className="rank-label">{traitLabel(key)}</span>
                   <span className="rank-weight">{Math.round(100 * (weights.get(key) ?? 0))}%</span>
-                  <span className="rank-controls">
-                    <button
-                      className="rank-button"
-                      type="button"
-                      disabled={index === 0}
-                      onClick={() => moveStyle(index, -1)}
-                      aria-label={`Move ${traitLabel(key)} up to priority ${index}`}
-                    >
-                      ↑
-                    </button>
-                    <button
-                      className="rank-button"
-                      type="button"
-                      disabled={index === preferences.learningStyles.length - 1}
-                      onClick={() => moveStyle(index, 1)}
-                      aria-label={`Move ${traitLabel(key)} down to priority ${index + 2}`}
-                    >
-                      ↓
-                    </button>
-                  </span>
                 </li>
               ))}
             </ol>
+            <p className="reorder-status" aria-live="polite">{reorderStatus}</p>
           </div>
         ) : null}
-
-        <div className="field">
-          <p className="section-label">Quick preferences</p>
-          <div className="chip-row">
-            {quickPreferenceKeys.map((key) => (
-              <button
-                className="toggle-chip"
-                type="button"
-                key={key}
-                aria-pressed={preferences.learningStyles.includes(key)}
-                onClick={() => toggleQuickPreference(key)}
-              >
-                {traitLabel(key)}
-              </button>
-            ))}
-          </div>
-        </div>
 
         <button className="button-save" type="button" onClick={() => void handleSave()}>
           Save preferences
@@ -200,8 +209,8 @@ export function PreferencesScreen({ preferences, onChange }: PreferencesScreenPr
         <div className="field danger-zone">
           <p className="section-label">Your data</p>
           <p className="prefs-hint">
-            Everything PolyProf stores — your preferences, class standing, and saved classes — lives on this
-            browser only. Nothing is sent anywhere.
+            Your preferences and saved classes stay in this browser. PolyProf requests public rating data from
+            PolyRatings, but does not send your preferences, favorites, or Student Center schedule data to anyone.
           </p>
           <button className="button-danger" type="button" onClick={() => void handleClear()}>
             Clear all my data

@@ -52,10 +52,10 @@ Copy this file to `docs/releases/<version>.md` for each build handed to testers.
 3. A card lists every professor teaching that class, each with an overall rating and review count.
 4. If no match is found, the card says so instead of showing an empty state — report those cases.
 
-### Read the personalized AI summary
+### Read the personalized review summary
 
 1. With the class card open, scroll beneath the professor list.
-2. The AI summary reflects the preferences you set. Change a preference and re-hover to see it update.
+2. The summary explains the evidence behind the comparison. Change a preference and re-hover to see the fit update.
 3. Summaries are generated from available reviews only. <State whether this build uses demonstration data or a live source.>
 
 ### Open a professor's detail view
