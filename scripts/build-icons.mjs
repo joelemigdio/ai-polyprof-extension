@@ -1,5 +1,6 @@
 /**
- * Renders the PolyProf toolbar icons into public/icons.
+ * Renders the PolyProf toolbar icons into public/icons from the supplied
+ * PolyStar Guide artwork at public/icons/polystarguide.svg.
  *
  * Kept as a script rather than committed-only binaries so the mark can be
  * regenerated if the palette changes. Run: npm run build:icons
@@ -12,20 +13,14 @@ import { fileURLToPath } from "node:url";
 const outputDir = resolve(dirname(fileURLToPath(import.meta.url)), "../public/icons");
 const sizes = [16, 32, 48, 128];
 
-const background = [30, 61, 47];
-const star = [227, 178, 60];
+const background = [21, 71, 52]; // #154734
+const ring = [197, 183, 131]; // #C5B783
+const star = [228, 197, 128]; // #E4C580
+const highlight = [250, 237, 197]; // #FAEDC5
 const samples = 4;
 
-function starPolygon(cx, cy, outer) {
-  const inner = outer * 0.4;
-  const points = [];
-  for (let index = 0; index < 10; index += 1) {
-    const radius = index % 2 === 0 ? outer : inner;
-    const angle = -Math.PI / 2 + (index * Math.PI) / 5;
-    points.push([cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)]);
-  }
-  return points;
-}
+const starPoints = [[50, 12], [58, 41], [87, 50], [58, 59], [50, 88], [42, 59], [13, 50], [42, 41]];
+const highlightPoints = [[50, 12], [50, 50], [87, 50], [58, 41]];
 
 function isInsidePolygon(x, y, points) {
   let inside = false;
@@ -44,37 +39,52 @@ function isInsideRoundedRect(x, y, size, radius) {
   return Math.hypot(dx, dy) <= radius;
 }
 
+function mix(base, overlay, opacity) {
+  return base.map((channel, index) => Math.round(channel * (1 - opacity) + overlay[index] * opacity));
+}
+
+function scalePoints(size, points) {
+  return points.map(([x, y]) => [x * size / 100, y * size / 100]);
+}
+
 function renderRgba(size) {
-  const polygon = starPolygon(size / 2, size / 2 + size * 0.015, size * 0.34);
+  const polygon = scalePoints(size, starPoints);
+  const gloss = scalePoints(size, highlightPoints);
   const radius = size * 0.22;
   const pixels = Buffer.alloc(size * size * 4);
 
   for (let y = 0; y < size; y += 1) {
     for (let x = 0; x < size; x += 1) {
       let tileHits = 0;
-      let starHits = 0;
+      const colorTotal = [0, 0, 0];
 
       // Supersample, since these render as small as 16px and hard edges alias badly.
       for (let sy = 0; sy < samples; sy += 1) {
         for (let sx = 0; sx < samples; sx += 1) {
           const px = x + (sx + 0.5) / samples;
           const py = y + (sy + 0.5) / samples;
-          if (isInsideRoundedRect(px, py, size, radius)) tileHits += 1;
-          if (isInsidePolygon(px, py, polygon)) starHits += 1;
+          if (!isInsideRoundedRect(px, py, size, radius)) continue;
+          tileHits += 1;
+
+          let color = background;
+          const scaledX = px * 100 / size;
+          const scaledY = py * 100 / size;
+          const distance = Math.hypot(scaledX - 50, scaledY - 50);
+          if (Math.abs(distance - 32) <= 0.6) color = mix(color, ring, 0.65);
+          if (isInsidePolygon(px, py, polygon)) color = star;
+          if (isInsidePolygon(px, py, gloss)) color = highlight;
+          if (distance <= 4) color = background;
+          for (let channel = 0; channel < 3; channel += 1) colorTotal[channel] += color[channel];
         }
       }
 
       const total = samples * samples;
-      const tileAlpha = tileHits / total;
-      const starAlpha = (starHits / total) * tileAlpha;
       const offset = (y * size + x) * 4;
 
       for (let channel = 0; channel < 3; channel += 1) {
-        pixels[offset + channel] = Math.round(
-          background[channel] * (1 - starAlpha) + star[channel] * starAlpha,
-        );
+        pixels[offset + channel] = tileHits === 0 ? 0 : Math.round(colorTotal[channel] / tileHits);
       }
-      pixels[offset + 3] = Math.round(255 * tileAlpha);
+      pixels[offset + 3] = Math.round(255 * tileHits / total);
     }
   }
   return pixels;

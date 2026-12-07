@@ -93,6 +93,10 @@ interface ResolvedCourseRow {
 
 type HoverRow = ClassRow | CourseHoverRow;
 
+interface BoundTarget {
+  remove: () => void;
+}
+
 function isCourseHoverRow(row: HoverRow): row is CourseHoverRow {
   return "course" in row;
 }
@@ -115,7 +119,11 @@ export class StudentCenterIntegration {
    * same target may open a hover card again.
    */
   private dismissedTargetNeedsLeave = false;
-  private readonly boundTargets = new WeakSet<HTMLElement>();
+  /**
+   * Bindings are explicitly reversible. Student Center is a single-page app,
+   * so a node can survive a route change even though PolyProf must not.
+   */
+  private readonly boundTargets = new Map<HTMLElement, BoundTarget>();
   private readonly details = new Map<string, Professor>();
   /** Set while the card shows one professor's detail view rather than the list. */
   private activeProfessorId: string | null = null;
@@ -163,6 +171,7 @@ export class StudentCenterIntegration {
     this.options.document.removeEventListener("scroll", this.handleViewportChange, true);
     this.options.document.defaultView?.removeEventListener("resize", this.handleViewportChange);
     this.clearTimers();
+    this.unbindAllTargets();
     this.host?.remove();
     this.host = null;
     if (StudentCenterIntegration.activeIntegrations.get(this.options.document) === this) {
@@ -194,13 +203,16 @@ export class StudentCenterIntegration {
       shoppingCart: detection.shoppingCartTargets,
     });
 
-    // Schedule Builder is its own native selection workflow. Even after a
-    // course opens, PolyProf would otherwise pre-empt the choice with a
-    // recommendation before the student has chosen sections to compare.
-    if (this.isScheduleBuilderSurface()) {
+    // Keep the course-selection page native. The destination page, Select
+    // Sections, is intentionally different: it has a verified course context
+    // and visible instructor rows, so its comparison card remains available.
+    if (this.isScheduleBuilderMainPage(courseRows)) {
+      this.unbindAllTargets();
       this.hide();
       return;
     }
+
+    this.unbindDisconnectedTargets();
 
     for (const row of groupCandidatesIntoRows(detection.candidates)) {
       if (!this.boundTargets.has(row.element)) this.bindTarget(row);
@@ -210,10 +222,63 @@ export class StudentCenterIntegration {
     }
   }
 
-  /** Keeps PolyProf out of Schedule Builder without guessing from CSS classes. */
-  private isScheduleBuilderSurface(): boolean {
-    return Array.from(this.options.document.querySelectorAll<HTMLElement>("a, h1, h2, [role='heading']"))
-      .some((element) => element.textContent?.replace(/\s+/g, " ").trim().toLocaleLowerCase() === "schedule builder");
+  /**
+   * Schedule Builder uses the same URL for course selection and Select
+   * Sections. Do not rely on that URL—or a visual page title alone—as the
+   * discriminator: the responsive portal can replace either without a
+   * document navigation.
+   *
+   * The main page has semantic course-selection rows (and normally Add Course
+   * / Build Schedule controls). Select Sections has a separate course heading
+   * paired with its semantic Sections List. Only the latter is a course-card
+   * surface.
+   */
+  private isScheduleBuilderMainPage(courseRows: CourseHoverRow[]): boolean {
+    const textIs = (element: HTMLElement, label: string) => (
+      element.textContent?.replace(/\s+/g, " ").trim().toLocaleLowerCase() === label
+    );
+    const hasCourseSelectionRow = courseRows.some((row) => (
+      row.source === "schedule-builder" && !row.clickOpensCard
+    ));
+    // Main Schedule Builder may retain a previous Section List briefly while
+    // it redraws. Its native course-selection rows win over any such stale
+    // Select Sections context, so no listener can be attached to the course.
+    if (hasCourseSelectionRow) return true;
+
+    const hasSelectSectionsHeading = Array.from(this.options.document.querySelectorAll<HTMLElement>(
+      "h1, h2, [role='heading']",
+    )).some((element) => textIs(element, "select sections"));
+    const hasVerifiedSectionsContext = courseRows.some((row) => (
+      row.source === "schedule-builder" && row.clickOpensCard
+    ));
+    if (hasSelectSectionsHeading || hasVerifiedSectionsContext) return false;
+
+    // This fallback covers the brief SPA transition where controls render
+    // before their course rows. Matching both actions avoids treating an
+    // unrelated page with an "Add Course" button as Schedule Builder.
+    const buttonText = new Set(
+      Array.from(this.options.document.querySelectorAll<HTMLElement>("button, [role='button']"))
+        .map((element) => element.textContent?.replace(/\s+/g, " ").trim().toLocaleLowerCase())
+        .filter((text): text is string => Boolean(text)),
+    );
+    if (buttonText.has("add course") && buttonText.has("build schedule")) return true;
+
+    // While the main page is loading it can momentarily have neither rows nor
+    // both controls. Its own heading is a safe last-resort block only after
+    // the Select Sections indicators above have been ruled out.
+    return Array.from(this.options.document.querySelectorAll<HTMLElement>(
+      "a, h1, h2, [role='heading']",
+    )).some((element) => textIs(element, "schedule builder"));
+  }
+
+  private unbindDisconnectedTargets(): void {
+    for (const [target, binding] of [...this.boundTargets]) {
+      if (!target.isConnected) binding.remove();
+    }
+  }
+
+  private unbindAllTargets(): void {
+    for (const binding of [...this.boundTargets.values()]) binding.remove();
   }
 
   private queueScan(): void {
@@ -226,46 +291,84 @@ export class StudentCenterIntegration {
   }
 
   private bindTarget(row: HoverRow): void {
-    this.boundTargets.add(row.element);
-    if (isCourseHoverRow(row)) row.element.setAttribute("data-polyratings-course-hover-target", "true");
-    else row.element.setAttribute("data-polyratings-hover-target", "true");
+    const target = row.element;
+    const targetAttribute = isCourseHoverRow(row)
+      ? "data-polyratings-course-hover-target"
+      : "data-polyratings-hover-target";
+    const previousTargetAttribute = target.getAttribute(targetAttribute);
+    target.setAttribute(targetAttribute, "true");
     const preservesNativeControl = isCourseHoverRow(row) && !row.clickOpensCard;
+    const previousTabIndex = target.getAttribute("tabindex");
+    const previousHasPopup = target.getAttribute("aria-haspopup");
+    const previousAriaLabel = target.getAttribute("aria-label");
+    let setTabIndex = false;
     // Course Selection's code target is an existing button. Do not overwrite
     // its accessible name, tab order, or click behavior; hover/focus remains
     // additive only.
     if (!preservesNativeControl) {
-      if (!row.element.hasAttribute("tabindex")) row.element.tabIndex = 0;
-      row.element.setAttribute("aria-haspopup", "dialog");
-      row.element.setAttribute("aria-label", this.describeTarget(row));
+      if (!target.hasAttribute("tabindex")) {
+        target.tabIndex = 0;
+        setTabIndex = true;
+      }
+      target.setAttribute("aria-haspopup", "dialog");
+      target.setAttribute("aria-label", this.describeTarget(row));
     }
-    row.element.addEventListener("pointerenter", () => {
-      this.hoveredTarget = row.element;
+    const pointerEnter = () => {
+      if (this.isScheduleBuilderMainPage(findCourseRows(this.options.document))) return;
+      this.hoveredTarget = target;
       this.options.diagnostics?.hoverEventReceived();
-      if (this.dismissedTarget === row.element && this.dismissedTargetNeedsLeave) return;
-      if (this.dismissedTarget === row.element) this.clearManualDismissal();
+      if (this.dismissedTarget === target && this.dismissedTargetNeedsLeave) return;
+      if (this.dismissedTarget === target) this.clearManualDismissal();
       this.scheduleShow(this.currentTarget(row));
-    });
-    row.element.addEventListener("pointerleave", () => {
-      if (this.hoveredTarget === row.element) this.hoveredTarget = null;
-      if (this.dismissedTarget === row.element) this.dismissedTargetNeedsLeave = false;
+    };
+    const pointerLeave = () => {
+      if (this.hoveredTarget === target) this.hoveredTarget = null;
+      if (this.dismissedTarget === target) this.dismissedTargetNeedsLeave = false;
       this.scheduleHide();
-    });
-    row.element.addEventListener("focus", () => {
+    };
+    const focus = () => {
+      if (this.isScheduleBuilderMainPage(findCourseRows(this.options.document))) return;
       if (this.suppressFocusOpen) return;
       this.clearManualDismissal();
       this.show(this.currentTarget(row), "focus");
-    });
-    row.element.addEventListener("blur", (event) => {
+    };
+    const blur = (event: Event) => {
       // Tabbing into the card must not hide the thing being tabbed into.
       const next = (event as FocusEvent).relatedTarget;
       if (this.nodeIsInsideOpenCard(next)) return;
       this.scheduleHide();
-    });
-    row.element.addEventListener("click", () => {
+    };
+    const click = () => {
+      if (this.isScheduleBuilderMainPage(findCourseRows(this.options.document))) return;
       if (isCourseHoverRow(row) && !row.clickOpensCard) return;
       this.clearManualDismissal();
       this.show(this.currentTarget(row), "click");
-    });
+    };
+    target.addEventListener("pointerenter", pointerEnter);
+    target.addEventListener("pointerleave", pointerLeave);
+    target.addEventListener("focus", focus);
+    target.addEventListener("blur", blur);
+    target.addEventListener("click", click);
+
+    const restoreAttribute = (name: string, value: string | null) => {
+      if (value === null) target.removeAttribute(name);
+      else target.setAttribute(name, value);
+    };
+    const remove = () => {
+      target.removeEventListener("pointerenter", pointerEnter);
+      target.removeEventListener("pointerleave", pointerLeave);
+      target.removeEventListener("focus", focus);
+      target.removeEventListener("blur", blur);
+      target.removeEventListener("click", click);
+      restoreAttribute(targetAttribute, previousTargetAttribute);
+      if (!preservesNativeControl) {
+        if (setTabIndex) restoreAttribute("tabindex", previousTabIndex);
+        restoreAttribute("aria-haspopup", previousHasPopup);
+        restoreAttribute("aria-label", previousAriaLabel);
+      }
+      this.boundTargets.delete(target);
+    };
+    this.boundTargets.set(target, { remove });
   }
 
   private describeTarget(row: HoverRow): string {
@@ -368,6 +471,10 @@ export class StudentCenterIntegration {
 
   private show(row: HoverRow, mode: Exclude<CardOpenMode, null> = this.openMode ?? "hover"): void {
     try {
+      if (this.isScheduleBuilderMainPage(findCourseRows(this.options.document))) {
+        this.hide();
+        return;
+      }
       if (mode === "hover" && this.dismissedTarget === row.element) return;
       this.cancelShow();
       this.cancelHide();
@@ -850,7 +957,10 @@ export class StudentCenterIntegration {
       document: this.options.document,
       course: resolved.row.course,
       comparisons: resolved.comparisons,
-      recommendation: this.buildCourseRecommendation(resolved),
+      // Select Sections should let the student inspect the visible choices
+      // before comparison; it must not crown one in the hover card.
+      showRecommendation: resolved.row.source !== "schedule-builder",
+      recommendation: resolved.row.source === "schedule-builder" ? null : this.buildCourseRecommendation(resolved),
       onCompare: (event) => {
         event.preventDefault();
         event.stopPropagation();

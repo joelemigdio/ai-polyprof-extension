@@ -7,6 +7,8 @@ export interface CourseHoverCardProps {
   course: Course;
   comparisons: CourseProfessorComparison[];
   recommendation: { name: string; headline: string; factors: string; caveat: string | null } | null;
+  /** Course selection is already a decision context; do not pre-select an instructor there. */
+  showRecommendation: boolean;
   onCompare: (event: Event) => void;
 }
 
@@ -69,25 +71,27 @@ export function CourseHoverCard(props: CourseHoverCardProps): HTMLElement {
   }
   body.append(professors);
 
-  const recommendation = element(props.document, "section", "summary course-recommendation");
-  recommendation.append(element(props.document, "h3", undefined, "Recommended professor"));
-  if (props.recommendation) {
-    recommendation.append(
-      element(props.document, "p", "rec-name", props.recommendation.name),
-      element(props.document, "p", undefined, props.recommendation.headline),
-      element(props.document, "p", "rec-factors", props.recommendation.factors),
-    );
-    if (props.recommendation.caveat) {
-      recommendation.append(element(props.document, "p", "note", props.recommendation.caveat));
+  if (props.showRecommendation) {
+    const recommendation = element(props.document, "section", "summary course-recommendation");
+    recommendation.append(element(props.document, "h3", undefined, "Recommended professor"));
+    if (props.recommendation) {
+      recommendation.append(
+        element(props.document, "p", "rec-name", props.recommendation.name),
+        element(props.document, "p", undefined, props.recommendation.headline),
+        element(props.document, "p", "rec-factors", props.recommendation.factors),
+      );
+      if (props.recommendation.caveat) {
+        recommendation.append(element(props.document, "p", "note", props.recommendation.caveat));
+      }
+    } else {
+      recommendation.append(
+        element(props.document, "p", undefined, props.comparisons.length === 0
+          ? "Select Sections for this course to compare the professors currently available."
+          : "No rated professor is available for this course view yet."),
+      );
     }
-  } else {
-    recommendation.append(
-      element(props.document, "p", undefined, props.comparisons.length === 0
-        ? "Select Sections for this course to compare the professors currently available."
-        : "No rated professor is available for this course view yet."),
-    );
+    body.append(recommendation);
   }
-  body.append(recommendation);
 
   const compare = element(props.document, "button", "compare", "Compare Professors") as HTMLButtonElement;
   compare.type = "button";

@@ -378,7 +378,7 @@ describe("Student Center integration fixture", () => {
     integration.stop();
   });
 
-  it("does not attach a course card to the Schedule Builder Select Sections destination", () => {
+  it("keeps a comparison-only course card on the Schedule Builder Select Sections destination", () => {
     const secondProfessor: Professor = {
       ...professor,
       id: "fixture-grace",
@@ -399,10 +399,19 @@ describe("Student Center integration fixture", () => {
     const integration = new StudentCenterIntegration({ document, professors: [professor, secondProfessor] });
     integration.start();
     const heading = document.querySelector<HTMLElement>("#section-course-heading")!;
-    expect(heading.getAttribute("data-polyratings-course-hover-target")).toBeNull();
+    expect(heading.getAttribute("data-polyratings-course-hover-target")).toBe("true");
     heading.click();
     const host = document.querySelector<HTMLElement>("#polyratings-hover-host")!;
-    expect(host.hidden).toBe(true);
+    expect(host.hidden).toBe(false);
+    expect(host.shadowRoot?.textContent).toContain("Dr. Ada Lovelace");
+    expect(host.shadowRoot?.textContent).toContain("Dr. Grace Hopper");
+    expect(host.shadowRoot?.textContent).toContain("Compare Professors");
+    expect(host.shadowRoot?.textContent).not.toContain("Recommended professor");
+
+    host.shadowRoot?.querySelector<HTMLButtonElement>(".compare")?.click();
+    expect(host.shadowRoot?.textContent).toContain("Professor comparison");
+    expect(host.shadowRoot?.textContent).toContain("Ada Lovelace");
+    expect(host.shadowRoot?.textContent).toContain("Grace Hopper");
     integration.stop();
   });
 
@@ -455,7 +464,7 @@ describe("Student Center integration fixture", () => {
 
   it("leaves Schedule Builder course-selection rows alone", () => {
     vi.useFakeTimers();
-    const markup = `<h1>Schedule Builder</h1><div role="table"><div role="row"><div><p role="columnheader">Course</p></div><div><p role="columnheader">Course Title</p></div><div><p role="columnheader">Units</p></div></div><div role="row" data-row-id="course-3001"><div role="cell"><input aria-label="CSC 3001" type="checkbox"></div><div role="rowheader"><button id="course-code" type="button">CSC 3001</button></div><div role="cell"><p>Modern Application Development</p></div><div role="cell">4</div><button id="select-sections" type="button">Select Sections</button></div><div role="row" data-row-id="course-3710"><div role="cell"><input aria-label="CSC 3710" type="checkbox"></div><div role="rowheader"><button type="button">CSC 3710</button></div><div role="cell"><p>Game Design and Development</p></div><div role="cell">4</div></div></div>`;
+    const markup = `<div role="table"><div role="row"><div><p role="columnheader">Course</p></div><div><p role="columnheader">Course Title</p></div><div><p role="columnheader">Units</p></div></div><div role="row" data-row-id="course-3001"><div role="cell"><input aria-label="CSC 3001" type="checkbox"></div><div role="rowheader"><button id="course-code" type="button">CSC 3001</button></div><div role="cell"><p>Modern Application Development</p></div><div role="cell">4</div><button id="select-sections" type="button">Select Sections</button></div><div role="row" data-row-id="course-3710"><div role="cell"><input aria-label="CSC 3710" type="checkbox"></div><div role="rowheader"><button type="button">CSC 3710</button></div><div role="cell"><p>Game Design and Development</p></div><div role="cell">4</div></div></div>`;
     document.body.innerHTML = markup;
     const candidates = findCourseCandidates(document);
     expect(candidates.map((candidate) => candidate.course)).toEqual([
@@ -479,6 +488,33 @@ describe("Student Center integration fixture", () => {
     courseCode.dispatchEvent(new Event("pointerenter"));
     vi.advanceTimersByTime(250);
     expect(courseCode.hasAttribute("data-polyratings-course-hover-target")).toBe(false);
+    expect(document.querySelector<HTMLElement>("#polyratings-hover-host")?.hidden).toBe(true);
+    integration.stop();
+  });
+
+  it("blocks a main Schedule Builder course row even while stale Sections List markup remains", () => {
+    document.body.innerHTML = `<div role="table"><div role="row"><div role="columnheader">Course</div><div role="columnheader">Course Title</div></div><div role="row"><div role="rowheader"><button id="course-code" type="button">CSC 4880</button></div><div role="cell">Artificial Intelligence</div></div></div><form><h2 id="section-course-heading">CSC 4880 - Artificial Intelligence</h2><div aria-label="Sections List" role="table"><div role="row"><div role="columnheader">Section</div><div role="columnheader">Instructor</div></div><div role="row"><div role="cell">S01-LEC</div><div role="cell">Dr. Ada Lovelace</div></div></div></form>`;
+    const integration = new StudentCenterIntegration({ document, professors: [professor] });
+    integration.start();
+
+    expect(document.querySelector("#course-code")?.hasAttribute("data-polyratings-course-hover-target")).toBe(false);
+    expect(document.querySelector("#section-course-heading")?.hasAttribute("data-polyratings-course-hover-target")).toBe(false);
+    expect(document.querySelectorAll("[data-polyratings-hover-target]")).toHaveLength(0);
+    integration.stop();
+  });
+
+  it("cleans up an old card target when Schedule Builder returns to course selection", () => {
+    document.body.innerHTML = `<main><h2 id="class-search-course-heading" data-polyratings-course-code>CSC 4880</h2></main>`;
+    const integration = new StudentCenterIntegration({ document, professors: [professor] });
+    integration.start();
+    const oldTarget = document.querySelector<HTMLElement>("#class-search-course-heading")!;
+    expect(oldTarget.getAttribute("data-polyratings-course-hover-target")).toBe("true");
+
+    document.body.insertAdjacentHTML("afterbegin", `<div role="table"><div role="row"><div role="columnheader">Course</div><div role="columnheader">Course Title</div></div><div role="row"><div role="rowheader"><button type="button">CSC 3001</button></div><div role="cell">Modern Application Development</div></div></div>`);
+    integration.scan();
+
+    expect(oldTarget.hasAttribute("data-polyratings-course-hover-target")).toBe(false);
+    oldTarget.click();
     expect(document.querySelector<HTMLElement>("#polyratings-hover-host")?.hidden).toBe(true);
     integration.stop();
   });
