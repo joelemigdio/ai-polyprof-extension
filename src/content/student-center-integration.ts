@@ -14,7 +14,7 @@ import { buildClassSummary, matchProfessor, rankProfessors } from "../services/p
 import { synthesizeReviews, type ReviewSynthesis } from "../services/review-synthesis";
 import { buildRecommendationExplanation, describePreferenceFactors } from "../services/recommendation-explanation";
 import { buildCourseProfessorComparisons, rankComparisons } from "../services/course-professor-comparison";
-import { CourseHoverCard, CourseProfessorComparisonView, type CourseHoverCardProps } from "./course-hover-card";
+import { CourseHoverCard, CourseProfessorComparisonView } from "./course-hover-card";
 import { findConfidentProfessor, normalizeInstructorName } from "./professor-detection";
 import {
   findClassRows,
@@ -957,10 +957,6 @@ export class StudentCenterIntegration {
       document: this.options.document,
       course: resolved.row.course,
       comparisons: resolved.comparisons,
-      // Select Sections should let the student inspect the visible choices
-      // before comparison; it must not crown one in the hover card.
-      showRecommendation: resolved.row.source !== "schedule-builder",
-      recommendation: resolved.row.source === "schedule-builder" ? null : this.buildCourseRecommendation(resolved),
       onCompare: (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -976,6 +972,7 @@ export class StudentCenterIntegration {
     card.append(CourseProfessorComparisonView({
       document: this.options.document,
       comparisons: resolved.comparisons,
+      preferences: this.preferences,
       onBack: (event) => {
         event.preventDefault();
         event.stopPropagation();
@@ -983,23 +980,6 @@ export class StudentCenterIntegration {
         this.renderCourseList(card, resolved);
       },
     }));
-  }
-
-  /** Best-ranked resolvable professor for a course card, with its explanation. */
-  private buildCourseRecommendation(resolved: ResolvedCourseRow): CourseHoverCardProps["recommendation"] {
-    const matched = resolved.comparisons
-      .map((comparison) => this.professorById(comparison.professorId))
-      .filter((professor): professor is Professor => professor !== null);
-    if (matched.length === 0) return null;
-
-    const best = rankProfessors(matched, this.preferences)[0];
-    const explanation = buildRecommendationExplanation(best, this.preferences);
-    return {
-      name: best.name,
-      headline: explanation.headline,
-      factors: describePreferenceFactors(best, this.preferences),
-      caveat: explanation.caveat,
-    };
   }
 
   private professorById(id: string | null): Professor | null {

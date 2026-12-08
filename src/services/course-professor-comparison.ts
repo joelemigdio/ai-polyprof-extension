@@ -5,6 +5,8 @@ import { matchProfessor } from "./preference-matching";
 
 const maxComparedTags = 3;
 
+export type CourseComparisonSort = "overall" | "preference-fit" | "review-count";
+
 function findProviderProfessor(instructorName: string, professors: Professor[]): Professor | null {
   return findConfidentProfessor(instructorName, professors);
 }
@@ -59,18 +61,42 @@ export function recommendCourseProfessor(
 ): CourseProfessorComparison | null {
   const rated = comparisons.filter((comparison) => comparison.overallRating !== null);
   if (rated.length === 0) return null;
-  return [...rated].sort((left, right) => {
-    const fitDifference = (right.preferenceFit ?? -1) - (left.preferenceFit ?? -1);
-    if (fitDifference !== 0) return fitDifference;
-    const ratingDifference = (right.overallRating ?? 0) - (left.overallRating ?? 0);
-    if (ratingDifference !== 0) return ratingDifference;
-    return (right.reviewCount ?? 0) - (left.reviewCount ?? 0);
-  })[0];
+  return rankCourseProfessorComparisons(rated, "preference-fit")[0] ?? null;
 }
 
-/** Best-rated first so the comparison opens on the strongest option. */
+/**
+ * One ordering source for the course comparison card and its personalized
+ * insight. This prevents the highlighted best fit from disagreeing with the
+ * order students see after choosing that sort.
+ */
+export function rankCourseProfessorComparisons(
+  comparisons: CourseProfessorComparison[],
+  sort: CourseComparisonSort,
+): CourseProfessorComparison[] {
+  return [...comparisons].sort((left, right) => {
+    const ratingDifference = (right.overallRating ?? -1) - (left.overallRating ?? -1);
+    const reviewDifference = (right.reviewCount ?? -1) - (left.reviewCount ?? -1);
+    const fitDifference = (right.preferenceFit ?? -1) - (left.preferenceFit ?? -1);
+
+    if (sort === "preference-fit") {
+      if (fitDifference !== 0) return fitDifference;
+      if (ratingDifference !== 0) return ratingDifference;
+      return reviewDifference;
+    }
+    if (sort === "review-count") {
+      if (reviewDifference !== 0) return reviewDifference;
+      if (ratingDifference !== 0) return ratingDifference;
+      return fitDifference;
+    }
+    if (ratingDifference !== 0) return ratingDifference;
+    if (reviewDifference !== 0) return reviewDifference;
+    return fitDifference;
+  });
+}
+
+/** Best-rated first for the neutral, pre-comparison course card. */
 export function rankComparisons(comparisons: CourseProfessorComparison[]): CourseProfessorComparison[] {
-  return [...comparisons].sort((left, right) => (right.overallRating ?? -1) - (left.overallRating ?? -1));
+  return rankCourseProfessorComparisons(comparisons, "overall");
 }
 
 /**

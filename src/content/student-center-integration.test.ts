@@ -554,7 +554,7 @@ describe("Student Center integration fixture", () => {
     document.querySelector<HTMLElement>("[data-polyratings-course-hover-target]")!.click();
     const host = document.querySelector<HTMLElement>("#polyratings-hover-host")!;
     expect(host.shadowRoot?.textContent).toContain("3.60");
-    expect(host.shadowRoot?.textContent).toContain("Recommended professor");
+    expect(host.shadowRoot?.textContent).not.toContain("Recommended professor");
     expect(host.shadowRoot?.textContent).toContain("Ada Lovelace");
     integration.stop();
   });
@@ -589,8 +589,8 @@ describe("Student Center integration fixture", () => {
     const host = document.querySelector<HTMLElement>("#polyratings-hover-host")!;
     expect(host.shadowRoot?.textContent).toContain("Dr. Ada Lovelace");
     expect(host.shadowRoot?.textContent).toContain("Dr. Grace Hopper");
-    expect(host.shadowRoot?.textContent).toContain("Recommended professor");
-    expect(host.shadowRoot?.textContent).toContain("Grace Hopper");
+    expect(host.shadowRoot?.textContent).toContain("Compare Professors");
+    expect(host.shadowRoot?.textContent).not.toContain("Recommended professor");
     integration.stop();
   });
 
@@ -602,12 +602,8 @@ describe("Student Center integration fixture", () => {
     expect(host.shadowRoot?.textContent).toContain("CSC 4880");
     expect(host.shadowRoot?.textContent).toContain("Artificial Intelligence");
     expect(host.shadowRoot?.textContent).toContain("currently visible in Student Center");
-    // The recommendation now names the professor, the cohort it drew on, and
-    // the sample size, instead of a "coming soon" placeholder.
-    expect(host.shadowRoot?.textContent).toContain("Recommended professor");
+    expect(host.shadowRoot?.textContent).not.toContain("Recommended professor");
     expect(host.shadowRoot?.textContent).toContain("Ada Lovelace");
-    expect(host.shadowRoot?.textContent).toContain("All reviewers");
-    expect(host.shadowRoot?.textContent).not.toContain("coming soon");
 
     host.shadowRoot?.querySelector<HTMLButtonElement>(".compare")?.click();
     expect(host.shadowRoot?.textContent).toContain("Presents clearly");
