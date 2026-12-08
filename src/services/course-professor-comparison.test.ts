@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import type { CourseInstructor, Professor } from "../models/professor";
 import { createDefaultPreferences } from "../models/preferences";
-import { buildCourseProfessorComparisons, recommendCourseProfessor } from "./course-professor-comparison";
+import {
+  buildCourseProfessorComparisons,
+  rankCourseProfessorComparisons,
+  recommendCourseProfessor,
+} from "./course-professor-comparison";
 
 function professor(overrides: Partial<Professor> = {}): Professor {
   return {
@@ -49,6 +53,18 @@ describe("course professor comparison", () => {
     );
 
     expect(recommendCourseProfessor(comparisons)?.professorId).toBe("ada");
+  });
+
+  it("uses the same best-fit order for the comparison insight and its sort", () => {
+    const comparisons = buildCourseProfessorComparisons(
+      visibleInstructors,
+      [professor(), professor({ id: "grace", name: "Grace Hopper", firstName: "Grace", lastName: "Hopper", starRating: 4, clarityRating: 4, reviewCount: 8, traits: ["recorded-lectures"] })],
+      { ...createDefaultPreferences(), learningStyles: ["visual-slides"] },
+    );
+
+    expect(rankCourseProfessorComparisons(comparisons, "preference-fit")[0]?.professorId).toBe("ada");
+    expect(rankCourseProfessorComparisons(comparisons, "overall")[0]?.professorId).toBe("grace");
+    expect(rankCourseProfessorComparisons(comparisons, "review-count")[0]?.professorId).toBe("grace");
   });
 
   it("keeps an unmatched visible instructor honest instead of inventing a rating", () => {

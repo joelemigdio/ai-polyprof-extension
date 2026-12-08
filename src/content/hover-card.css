@@ -177,11 +177,51 @@
 .metric-value { font-size: 12px; font-variant-numeric: tabular-nums; font-weight: 700; }
 .metric-value.is-leader { color: #1b6b43; }
 .metric-value.is-leader::after { content: " ▲"; font-size: 8px; }
-.rec-name { font-weight: 700; margin: 0 0 3px !important; }
+.comparison-context {
+  background: #edf3ee;
+  border: 1px solid #d4e0d7;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 11.5px;
+  margin: 0;
+  padding: 9px 10px;
+}
+.comparison-insight {
+  background: #e9f0eb;
+  border: 1px solid #b9cdbf;
+  border-radius: 9px;
+  padding: 10px;
+}
+.comparison-insight h3 {
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  margin: 0 0 5px;
+  text-transform: uppercase;
+}
+.comparison-insight p { font-size: 11.5px; line-height: 1.4; margin: 5px 0 0; }
+.comparison-insight .comparison-insight-lead { color: var(--green-900); font-size: 12.5px; font-weight: 700; margin-top: 0; }
+.comparison-insight .comparison-tradeoff { color: #6c4c0f; }
+.comparison-insight .comparison-evidence { color: var(--muted); }
+.comparison-methodology { margin-top: 8px; }
+.comparison-methodology > summary { cursor: pointer; font-size: 11px; font-weight: 600; }
+.comparison-methodology p { color: var(--muted); }
+.comparison-sort { display: grid; gap: 5px; }
+.comparison-sort-label { color: var(--muted); font-size: 11px; font-weight: 600; }
+.comparison-sort-options { display: flex; flex-wrap: wrap; gap: 5px; }
+.comparison-sort-option {
+  background: #fff;
+  border: 1px solid #c8d4cb;
+  border-radius: 999px;
+  color: var(--green-900);
+  cursor: pointer;
+  font: 600 11px Inter, system-ui, sans-serif;
+  padding: 4px 8px;
+}
+.comparison-sort-option[aria-pressed="true"] { background: var(--green-900); border-color: var(--green-900); color: #fff; }
+.comparison-list { display: grid; gap: 9px; }
 .rec-factors { font-size: 12px; margin-top: 5px !important; opacity: 0.9; }
 .summary .caveat { opacity: 0.85; }
 .rec-basis { margin-top: 7px !important; }
-.course-recommendation { margin: 0; }
 .compare {
   background: #fff;
   border: 1px solid var(--green-900);
